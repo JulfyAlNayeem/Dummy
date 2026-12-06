@@ -3,7 +3,7 @@
 FROM node:24-alpine AS build
 
 # Accept build arguments
-ARG VITE_API_URL=/api
+ARG VITE_API_URL=/api/
 
 WORKDIR /app
 
