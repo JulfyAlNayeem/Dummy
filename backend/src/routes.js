@@ -24,6 +24,7 @@ import { socialRoutes } from "./modules/social/index.js";
 import { formRoutes } from "./modules/form/index.js";
 import reminderRoutes from "./modules/reminder/reminder.routes.js";
 import uploadsRoutes from "./common/routes/uploads.routes.js";
+import noteRoutes from "./modules/note/note.routes.js";
 
 const apiRoute = Router();
 
@@ -39,6 +40,7 @@ apiRoute.use("/quick-messages", quickMessageRoutes);
 apiRoute.use("/quick-lessons", quickLessonRoutes);
 apiRoute.use("/admin", adminRoutes);
 apiRoute.use("/admin/user-management", adminUserRoutes);
+apiRoute.use("/notes", noteRoutes);
 apiRoute.use("/notices", noticeRoutes);
 apiRoute.use("/class-group/classes", classRoutes);
 apiRoute.use("/class-group/assignments", assignmentRoutes);

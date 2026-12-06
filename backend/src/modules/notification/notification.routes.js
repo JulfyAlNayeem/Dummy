@@ -5,6 +5,7 @@ import {
   markNotificationAsRead,
   markAllNotificationsAsRead,
   deleteNotification,
+  clearAllNotifications,
   getUnreadNotificationCount,
   updateNotificationSettings,
   getNotificationSettings,
@@ -20,6 +21,7 @@ router.get("/", getUserNotifications)
 router.get("/unread/count", getUnreadNotificationCount)
 router.put("/:id/read", markNotificationAsRead)
 router.put("/read-all", markAllNotificationsAsRead)
+router.delete("/clear-all", clearAllNotifications)
 router.delete("/:id", deleteNotification)
 
 // Notification settings

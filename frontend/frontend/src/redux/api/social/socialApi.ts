@@ -62,10 +62,10 @@ export const socialApi = createApi({
       ],
     }),
 
-    // POST /social/posts/:postId/reactions
+    // POST /social/posts/:postId/reaction
     addReaction: builder.mutation({
       query: ({ postId, data }) => ({
-        url: `/posts/${postId}/reactions`,
+        url: `/posts/${postId}/reaction`,
         method: "POST",
         body: data,
       }),
@@ -88,10 +88,10 @@ export const socialApi = createApi({
       ],
     }),
 
-    // POST /social/comments/:commentId/replies
+    // POST /social/posts/:postId/comments/:commentId/replies
     addReply: builder.mutation({
-      query: ({ commentId, data }) => ({
-        url: `/comments/${commentId}/replies`,
+      query: ({ postId, commentId, data }) => ({
+        url: `/posts/${postId}/comments/${commentId}/replies`,
         method: "POST",
         body: data,
       }),

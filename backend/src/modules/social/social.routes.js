@@ -3,14 +3,29 @@ import Post from '../../common/models/postModel.js';
 import { Friendship } from '../../common/models/friendshipModel.js';
 import { isLogin } from '../../../middlewares/auth.middleware.js';
 import { FriendList } from '../../common/models/friendListModel.js';
+import User from '../../common/models/userModel.js';
+import Story from './storyModel.js';
+import { uploadImage as uploadImageMiddleware } from '../../../middlewares/multerConfig.js';
+import { uploadImage } from '../../common/controllers/uploads.controller.js';
 
 const router = express.Router();
 
 // Create Post
 router.post('/posts', isLogin, async (req, res) => {
-  const { content } = req.body;
+  const { content = '', mediaUrls = [] } = req.body;
   try {
-    const post = new Post({ user: req.user._id, content });
+    if (typeof content !== 'string' || !Array.isArray(mediaUrls) ||
+      mediaUrls.some((media) =>
+        !media || typeof media.url !== 'string' || !['image', 'video'].includes(media.type)
+      )) {
+      return res.status(400).json({ message: 'Invalid post content or media.' });
+    }
+
+    if (!content.trim() && mediaUrls.length === 0) {
+      return res.status(400).json({ message: 'A post must contain text or an image.' });
+    }
+
+    const post = new Post({ user: req.user._id, content, mediaUrls });
     await post.save();
     const populatedPost = await Post.findById(post._id).populate('user', 'name');
     req.io.emit('newPost', populatedPost);
@@ -148,6 +163,77 @@ router.get('/posts', isLogin, async (req, res) => {
     });
   } catch (err) {
     res.status(400).json({ message: err.message });
+  }
+});
+
+router.post('/upload', isLogin, uploadImageMiddleware.single('image'), uploadImage);
+
+router.get('/profile/me', isLogin, async (req, res) => {
+  try {
+    const profile = await User.findById(req.user._id).select('name image bio');
+    if (!profile) return res.status(404).json({ message: 'Profile not found.' });
+    res.json({ profile });
+  } catch (err) {
+    console.error('Get social profile error:', err);
+    res.status(500).json({ message: 'Failed to fetch profile.' });
+  }
+});
+
+router.put('/profile/me', isLogin, async (req, res) => {
+  try {
+    const { image } = req.body;
+    if (typeof image !== 'string' || !image.trim()) {
+      return res.status(400).json({ message: 'A profile image URL is required.' });
+    }
+
+    const profile = await User.findByIdAndUpdate(
+      req.user._id,
+      { image: image.trim() },
+      { new: true, runValidators: true }
+    ).select('name image bio');
+    if (!profile) return res.status(404).json({ message: 'Profile not found.' });
+    res.json({ profile });
+  } catch (err) {
+    console.error('Update social profile error:', err);
+    res.status(500).json({ message: 'Failed to update profile.' });
+  }
+});
+
+router.post('/stories', isLogin, async (req, res) => {
+  try {
+    const { mediaUrl, mediaType = 'image', caption = '' } = req.body;
+    if (typeof mediaUrl !== 'string' || !mediaUrl.trim()) {
+      return res.status(400).json({ message: 'A story image URL is required.' });
+    }
+    if (!['image', 'video'].includes(mediaType) || typeof caption !== 'string') {
+      return res.status(400).json({ message: 'Invalid story media type or caption.' });
+    }
+
+    const story = await Story.create({
+      user: req.user._id,
+      mediaUrl: mediaUrl.trim(),
+      mediaType,
+      caption,
+    });
+    await story.populate('user', 'name image');
+    res.status(201).json({ story });
+  } catch (err) {
+    console.error('Create social story error:', err);
+    res.status(err.name === 'ValidationError' ? 400 : 500).json({
+      message: err.name === 'ValidationError' ? err.message : 'Failed to create story.',
+    });
+  }
+});
+
+router.get('/stories/my', isLogin, async (req, res) => {
+  try {
+    const stories = await Story.find({ user: req.user._id })
+      .populate('user', 'name image')
+      .sort({ createdAt: -1 });
+    res.json({ stories });
+  } catch (err) {
+    console.error('Get social stories error:', err);
+    res.status(500).json({ message: 'Failed to fetch stories.' });
   }
 });
 

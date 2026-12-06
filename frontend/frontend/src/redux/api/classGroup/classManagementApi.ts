@@ -69,19 +69,19 @@ export const classManagementApi = createApi({
 
     // Join requests
     getJoinRequests: builder.query({
-      query: (classId) => `/classes/${classId}/requests`,
+      query: (classId) => `/classes/${classId}/join-requests`,
       providesTags: ["JoinRequests"],
     }),
     approveJoinRequest: builder.mutation({
       query: ({ classId, userId }) => ({
-        url: `/classes/${classId}/approve/${userId}`,
+        url: `/classes/${classId}/join-requests/approve/${userId}`,
         method: "PUT",
       }),
       invalidatesTags: ["JoinRequests", "Members"],
     }),
     rejectJoinRequest: builder.mutation({
       query: ({ classId, userId }) => ({
-        url: `/classes/${classId}/reject/${userId}`,
+        url: `/classes/${classId}/join-requests/reject/${userId}`,
         method: "PUT",
       }),
       invalidatesTags: ["JoinRequests"],
