@@ -11,23 +11,26 @@ const storeToken = async (res, token, userId, req) => {
   const proto = (req && req.protocol) || forwardedProto.split(',')[0]?.trim() || "http";
   const isHttps = String(proto).toLowerCase() === 'https';
 
-  const cookieOptions = {
+  const accessCookieOptions = {
     httpOnly: true,
     // Only set Secure when in production AND the current request was over HTTPS
     secure: Boolean(isProduction && isHttps),
     sameSite: isProduction && isHttps ? "none" : "lax",
-    maxAge: 7 * 24 * 60 * 60 * 1000,
+    maxAge: 30 * 24 * 60 * 60 * 1000,
     path: "/",
     domain: isProduction ? process.env.COOKIE_DOMAIN : undefined,
   };
+  const refreshCookieOptions = {
+    ...accessCookieOptions,
+    maxAge: 7 * 24 * 60 * 60 * 1000,
+  };
 
-  await redisClient.set(`access_token_${userId}`, access, { EX: 60 * 60 * 24 * 7 });
+  await redisClient.set(`access_token_${userId}`, access, { EX: 60 * 60 * 24 * 30 });
   await redisClient.set(`refresh_token_${userId}`, refresh, { EX: 60 * 60 * 24 * 7 });
 
   if (!res.headersSent) {
-    res.cookie("access_token", access, cookieOptions);
-    res.cookie("refresh_token", refresh, cookieOptions);
-    console.log('Cookies set:', { access_token: !!access, refresh_token: !!refresh, cookieOptions });
+    res.cookie("access_token", access, accessCookieOptions);
+    res.cookie("refresh_token", refresh, refreshCookieOptions);
   } else {
     console.error("Headers already sent during storeToken");
   }
@@ -36,7 +39,6 @@ const storeToken = async (res, token, userId, req) => {
 const getToken = async (req) => {
   const redisClient = getRedisClient();
   const cookies = req.cookies || {};
-  console.log('Cookies received:', cookies);
   const access_token = cookies.access_token || null;
   const refresh_token = cookies.refresh_token || null;
 
@@ -50,14 +52,12 @@ const getToken = async (req) => {
 
     const storedAccess = await redisClient.get(`access_token_${userId}`);
     const storedRefresh = await redisClient.get(`refresh_token_${userId}`);
-    console.log('Redis tokens:', { storedAccess, storedRefresh });
 
     return {
       access_token: storedAccess || access_token,
       refresh_token: storedRefresh || refresh_token
     };
   } catch (error) {
-    console.error("Token Decode Error:", { message: error.message, stack: error.stack });
     return { access_token: null, refresh_token };
   }
 };

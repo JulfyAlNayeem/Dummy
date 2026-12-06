@@ -5,6 +5,55 @@ import Conversation from "../../common/models/conversationModel.js";
 
 // ──────────────────────────── FORM CRUD ────────────────────────────
 
+const validFormFieldTypes = ["yes_no", "text"];
+
+const validateFormFields = (fields) => {
+  if (!Array.isArray(fields) || fields.length < 1) {
+    return "A form must have at least one field.";
+  }
+
+  for (const field of fields) {
+    if (
+      !field ||
+      typeof field !== "object" ||
+      typeof field.label !== "string" ||
+      !field.label.trim() ||
+      field.label.trim().length > 500 ||
+      !validFormFieldTypes.includes(field.type)
+    ) {
+      return "Each field must have a label (up to 500 characters) and a valid type (yes_no or text).";
+    }
+  }
+
+  return null;
+};
+
+const startOfUtcDay = (date) => {
+  const day = new Date(date);
+  day.setUTCHours(0, 0, 0, 0);
+  return day;
+};
+
+const snapshotFields = (fields) =>
+  fields.map((field, index) => ({
+    fieldId: field._id,
+    label: field.label,
+    type: field.type,
+    order: field.order ?? index,
+  }));
+
+const getFieldsForDueDate = (form, dueDate) => {
+  const submissionDay = startOfUtcDay(dueDate);
+  const historicalVersion = form.fieldHistory?.find(
+    (version) =>
+      submissionDay >= new Date(version.effectiveFrom) &&
+      submissionDay < new Date(version.effectiveTo)
+  );
+
+  if (historicalVersion) return historicalVersion.fields;
+  return form.fields;
+};
+
 /**
  * Create a new form template
  */
@@ -13,32 +62,33 @@ export const createForm = async (req, res) => {
     const { name, visibility, fields } = req.body;
     const userId = req.user._id;
 
-    if (!name || !fields || !Array.isArray(fields) || fields.length < 1) {
+    if (typeof name !== "string" || !name.trim() || name.trim().length > 200) {
       return res
         .status(400)
-        .json({ message: "Name and at least one field are required." });
+        .json({ message: "A form name (up to 200 characters) is required." });
     }
 
-    // Validate field types
-    const validTypes = ["yes_no", "text"];
-    for (const f of fields) {
-      if (!f.label || !f.type || !validTypes.includes(f.type)) {
-        return res.status(400).json({
-          message: `Invalid field: each must have a label and type (${validTypes.join(", ")}).`,
-        });
-      }
+    if (visibility !== undefined && !["private", "public"].includes(visibility)) {
+      return res.status(400).json({ message: "Visibility must be private or public." });
+    }
+
+    const fieldsError = validateFormFields(fields);
+    if (fieldsError) {
+      return res.status(400).json({ message: fieldsError });
     }
 
     // Auto-assign order if not provided
     const orderedFields = fields.map((f, i) => ({
-      ...f,
-      order: f.order ?? i,
+      label: f.label.trim(),
+      type: f.type,
+      order: i,
     }));
 
     const form = await Form.create({
-      name,
+      name: name.trim(),
       visibility: visibility || "private",
       fields: orderedFields,
+      fieldsEffectiveFrom: startOfUtcDay(new Date()),
       creator: userId,
     });
 
@@ -123,7 +173,7 @@ export const getFormById = async (req, res) => {
 };
 
 /**
- * Update a form (creator only, only if no active assignments)
+ * Update a form (creator only; question edits are versioned by due date)
  */
 export const updateForm = async (req, res) => {
   try {
@@ -136,11 +186,82 @@ export const updateForm = async (req, res) => {
     if (form.creator.toString() !== userId.toString()) {
       return res.status(403).json({ message: "Only the creator can update this form." });
     }
+    if (form.isArchived) {
+      return res.status(404).json({ message: "Form not found." });
+    }
 
-    if (name) form.name = name;
-    if (visibility) form.visibility = visibility;
-    if (fields && Array.isArray(fields) && fields.length >= 1) {
-      form.fields = fields.map((f, i) => ({ ...f, order: f.order ?? i }));
+    if (name !== undefined) {
+      if (typeof name !== "string" || !name.trim() || name.trim().length > 200) {
+        return res
+          .status(400)
+          .json({ message: "A form name (up to 200 characters) is required." });
+      }
+      form.name = name.trim();
+    }
+
+    if (visibility !== undefined) {
+      if (!["private", "public"].includes(visibility)) {
+        return res.status(400).json({ message: "Visibility must be private or public." });
+      }
+      form.visibility = visibility;
+    }
+
+    if (fields !== undefined) {
+      const fieldsError = validateFormFields(fields);
+      if (fieldsError) {
+        return res.status(400).json({ message: fieldsError });
+      }
+
+      const updatedFields = fields.map((field, index) => ({
+        label: field.label.trim(),
+        type: field.type,
+        order: index,
+      }));
+      const fieldsChanged =
+        JSON.stringify(updatedFields) !==
+        JSON.stringify(
+          form.fields.map(({ label, type }, index) => ({
+            label,
+            type,
+            order: index,
+          }))
+        );
+
+      if (fieldsChanged) {
+        const effectiveFrom = startOfUtcDay(new Date());
+        const previousEffectiveFrom = startOfUtcDay(
+          form.fieldsEffectiveFrom || form.createdAt || new Date(0)
+        );
+        const assignmentIds = await FormAssignment.distinct("_id", {
+          form: formId,
+        });
+
+        if (assignmentIds.length > 0) {
+          await FormSubmission.updateMany(
+            {
+              assignment: { $in: assignmentIds },
+              $or: [
+                { fieldsSnapshot: { $exists: false } },
+                { fieldsSnapshot: { $size: 0 } },
+              ],
+            },
+            { $set: { fieldsSnapshot: snapshotFields(form.fields) } }
+          );
+        }
+
+        form.fieldHistory.push({
+          effectiveFrom: previousEffectiveFrom,
+          effectiveTo: effectiveFrom,
+          fields: form.fields.map((field, index) => ({
+            _id: field._id,
+            label: field.label,
+            type: field.type,
+            order: field.order ?? index,
+          })),
+        });
+        form.fields = updatedFields;
+        form.fieldsEffectiveFrom = effectiveFrom;
+      }
     }
 
     await form.save();
@@ -261,7 +382,6 @@ export const getAssignmentsByConversation = async (req, res) => {
 
     const assignments = await FormAssignment.find({
       conversation: conversationId,
-      isActive: true,
     })
       .populate("form", "name fields visibility")
       .populate("assigner", "name")
@@ -285,7 +405,6 @@ export const getMyAssignments = async (req, res) => {
 
     const assignments = await FormAssignment.find({
       assignees: userId,
-      isActive: true,
     })
       .populate("form", "name fields")
       .populate("assigner", "name")
@@ -359,7 +478,12 @@ export const submitForm = async (req, res) => {
     }
 
     // Validate all fields answered
-    const formFields = assignment.form.fields;
+    const submissionDueDate = new Date(dueDate);
+    if (Number.isNaN(submissionDueDate.getTime())) {
+      return res.status(400).json({ message: "dueDate must be a valid date." });
+    }
+
+    const formFields = getFieldsForDueDate(assignment.form, submissionDueDate);
     for (const field of formFields) {
       const answer = answers.find(
         (a) => a.fieldId === field._id.toString()
@@ -380,8 +504,9 @@ export const submitForm = async (req, res) => {
     const submission = await FormSubmission.create({
       assignment: assignmentId,
       submitter: userId,
-      dueDate: new Date(dueDate),
+      dueDate: submissionDueDate,
       answers,
+      fieldsSnapshot: snapshotFields(formFields),
       status: "submitted",
     });
 

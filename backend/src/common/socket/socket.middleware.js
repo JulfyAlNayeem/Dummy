@@ -9,22 +9,18 @@ import logger from "../utils/logger.js";
 
 export const socketAuthMiddleware = (socket, next) => {
   let token = null;
+  const cookies = socket.handshake.headers.cookie;
   
   // Try to get token from cookies first
-  const cookies = socket.handshake.headers.cookie;
   if (cookies) {
     const parsedCookies = cookie.parse(cookies);
     // Try both camelCase and snake_case cookie names
     token = parsedCookies.accessToken || parsedCookies.access_token;
   }
-  
-  // Fallback: try to get token from query string (for some clients)
-  if (!token && socket.handshake.query?.token) {
-    token = socket.handshake.query.token;
-  }
+
+  token = token || socket.handshake.auth?.token;
   
   if (!token) {
-    logger.warn({ id: socket.id }, "⚠️  No accessToken found in cookies or query");
     return next(new Error('Authentication required'));
   }
 

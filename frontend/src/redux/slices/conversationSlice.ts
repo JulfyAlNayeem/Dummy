@@ -106,6 +106,14 @@ const conversationSlice = createSlice({
       if (state.byConversationId[conversationId].messages[messageId]) {
         return;
       }
+      
+      if (
+        message._id &&
+        message._id !== messageId &&
+        state.byConversationId[conversationId].messages[message._id]
+      ) {
+        return;
+      }
       state.byConversationId[conversationId].messages[messageId] = {
         ...message,
         createdAt: message.createdAt || new Date().toISOString(),
@@ -381,6 +389,23 @@ const conversationSlice = createSlice({
         state.allConversations.unshift(updatedConversation);
       }
     },
+    clearConversationLastMessage(state, action) {
+      const { conversationId } = action.payload;
+      const conversationIndex = state.allConversations.findIndex(
+        (conversation) => conversation._id === conversationId
+      );
+      if (conversationIndex !== -1) {
+        state.allConversations[conversationIndex] = {
+          ...state.allConversations[conversationIndex],
+          last_message: {
+            message: "",
+            sender: null,
+            timestamp: null,
+            expiresAt: null,
+          },
+        };
+      }
+    },
     // Reset unread count when user opens a conversation
     resetConversationUnread(state, action) {
       const { conversationId } = action.payload;
@@ -549,6 +574,7 @@ export const {
   setBlockList,
   migrateNewConversation,
   updateConversationLastMessage,
+  clearConversationLastMessage,
   resetConversationUnread,
   reset,
   clearError,

@@ -1,12 +1,14 @@
 // @ts-nocheck
 import { BASE_URL } from "@/utils/baseUrls";
 import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react";
+import { prepareAuthHeaders } from "@/utils/authHeaders";
 
 export const reportsApi = createApi({
   reducerPath: "reportsApi",
   baseQuery: fetchBaseQuery({
     baseUrl: `${BASE_URL}reports`,
     credentials: "include",
+    prepareHeaders: prepareAuthHeaders,
   }),
   tagTypes: ["Reports", "ReportStats"],
   endpoints: (builder) => ({
@@ -27,7 +29,7 @@ export const reportsApi = createApi({
    // Report a conversation
     reportConversation: builder.mutation({
       query: ({ conversationId, reason, details }) => ({
-        url: `/reports/conversation/${conversationId}`,
+        url: `/conversation/${conversationId}`,
         method: "POST",
         body: { reason, details },
       }),

@@ -26,6 +26,8 @@ import AdminRoutes from "./private/AdminRoutes";
 import TeacherRoutes from "./private/TeacherRoutes";
 import PublicRoute from "./public/PublicRoute";
 import SignIn from "@/pages/SignIn";
+import TeacherNotes from "@/components/teacher/TeacherNotes";
+import StudentNotes from "@/components/student/StudentNotes";
 import SignUp from "@/pages/SignUp";
 import ChatTab from "@/components/Conversation/ChatTab";
 import ChatTabWithErrorBoundary from "@/components/Conversation/ChatTabWithErrorBoundary";
@@ -56,6 +58,8 @@ export const Routes = createBrowserRouter(
         <Route path={APP_ROUTES.CONVERSATION_LIST} element={<ConversationListPage />} />
         <Route path={APP_ROUTES.CLASS_MANAGEMENT} element={<ClassManagementPage />} />
         <Route path={APP_ROUTES.CHAT_TAB} element={<ChatTabWithErrorBoundary/>} />
+        <Route path={APP_ROUTES.ENCRYPTION_SETTINGS} element={<ChatTabWithErrorBoundary />} />
+        <Route path={APP_ROUTES.CONVERSATION_FORMS} element={<ChatTabWithErrorBoundary />} />
         <Route path={APP_ROUTES.NEW_CHAT_START} element={<ChatTabWithErrorBoundary/>} />
         <Route path={APP_ROUTES.ACCOUNT_SETTINGS} element={<Account />} />
         <Route path={APP_ROUTES.FORMS_PAGE} element={<FormsPage />} />
@@ -78,11 +82,13 @@ export const Routes = createBrowserRouter(
         <Route path={APP_ROUTES.TEACHER_MEMBER_MANAGEMENT} element={<MemberManagement />} />
         <Route path={APP_ROUTES.TEACHER_ALERTNESS} element={<AlertnessPanelSocket />} />
         <Route path={APP_ROUTES.TEACHER_ATTENDANCE} element={<AttendancePanel />} />
+        <Route path={APP_ROUTES.TEACHER_NOTES} element={<TeacherNotes />} />
       </Route>
 
       {/* Student Routes Wrapper */}
       <Route element={<StudentRoutes />}>
         <Route path={APP_ROUTES.STUDENT_ASSIGNMENT_PANEL} element={<StudentAssignmentPanelPage />} />
+        <Route path={APP_ROUTES.STUDENT_NOTES} element={<StudentNotes />} />
       </Route>
 
        {/* Developer Routes Wrapper */}
