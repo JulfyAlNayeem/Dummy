@@ -16,10 +16,7 @@ COPY frontend/package.json ./frontend/
 
 # Install dependencies for frontend workspace only
 RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store \
-    pnpm install --frozen-lockfile --filter alfajr --ignore-scripts
-
-# Rebuild esbuild binary (needed by vite build)
-RUN pnpm --filter alfajr rebuild esbuild
+    pnpm install --frozen-lockfile --filter alfajr
 
 # Copy frontend source code
 COPY frontend/ ./frontend/

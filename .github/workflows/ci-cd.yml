@@ -98,7 +98,7 @@ jobs:
         restore-keys: pnpm-frontend-${{ runner.os }}-
 
     - name: Install frontend dependencies
-      run: pnpm install --frozen-lockfile --ignore-scripts
+      run: pnpm install --frozen-lockfile
       working-directory: frontend
 
     - name: Build frontend
