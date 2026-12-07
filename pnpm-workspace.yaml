@@ -3,5 +3,5 @@ packages:
   - 'frontend'
   - 'scripts'
 
-onlyBuiltDependencies:
-  - esbuild
+allowBuilds:
+  esbuild: true
