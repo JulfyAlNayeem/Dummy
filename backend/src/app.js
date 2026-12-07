@@ -154,6 +154,8 @@ const waitForDb = () =>
 
     // Routes
     app.use("/api", apiLimiter, attachIo, routeIndex);
+    // Support reverse proxies that strip /api from the forwarded URI.
+    app.use("/", apiLimiter, attachIo, routeIndex);
 
     // 404
     app.use((req, res) =>
