@@ -1,4 +1,7 @@
-export const BASE_URL = import.meta.env.VITE_API_URL || '/api/';
+const configuredBaseUrl = import.meta.env.VITE_API_URL || '/api/';
+export const BASE_URL = configuredBaseUrl.endsWith('/')
+  ? configuredBaseUrl
+  : `${configuredBaseUrl}/`;
 export const AUTH_URL = `${BASE_URL}user/`;
 export const MEDIA_BASE_URL = import.meta.env.VITE_MEDIA_URL || '/';
 

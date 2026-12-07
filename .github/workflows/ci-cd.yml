@@ -211,7 +211,7 @@ jobs:
           PULL_FAILED=false
           for IMG in backend frontend; do
             echo "  Pulling dummy-$IMG..."
-            if ! sudo docker pull "${{ secrets.DOCKERHUB_USERNAME }}/dummy-${IMG}:latest" 2>&1; then
+            if ! sudo docker compose -f docker-compose.prod.yml --env-file .env.production pull "$IMG" 2>&1; then
               echo "  WARNING: Could not pull $IMG. Using cached image."
               PULL_FAILED=true
             fi

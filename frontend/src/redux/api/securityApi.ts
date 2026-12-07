@@ -33,7 +33,7 @@ export const securityApi = createApi({
 
     verifySecurityMessage: builder.mutation({
       query: (body) => ({
-        url: `verify-site-security-messages/`,
+        url: `verify-site-security-messages`,
         method: "POST",
         body: body,
       }),
