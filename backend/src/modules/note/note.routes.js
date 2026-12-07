@@ -2,12 +2,15 @@ import express from "express";
 import { createNote, getNotes, updateNote, deleteNote } from "./note.controller.js";
 import { isLogin } from "../../../middlewares/auth.middleware.js";
 
-const noteRoutes = express.Router();
-noteRoutes.use(isLogin);
+const noteRouters = express.Router();
+noteRouters.use(isLogin);
 
-noteRoutes.post("/:classId", createNote);
-noteRoutes.get("/:classId", getNotes);
-noteRoutes.patch("/:noteId", updateNote);
-noteRoutes.delete("/:noteId", deleteNote);
+// Class-scoped
+noteRouters.post("/:classId", createNote);
+noteRouters.get("/:classId", getNotes);
 
-export default noteRoutes;
+// Note-scoped
+noteRouters.patch("/:noteId", updateNote);
+noteRouters.delete("/:noteId", deleteNote);
+
+export default noteRouters;

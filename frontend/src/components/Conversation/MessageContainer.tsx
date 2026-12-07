@@ -2,7 +2,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { BASE_URL } from '@/utils/baseUrls';
-import { defaultProfileImage } from '@/constant';
+import { defaultProfileImage, emojiColor } from '@/constant';
 import { addMessage, updateMessage, updateMessageReaction, addMessages, removeMessage, useConversation, checkScheduledDeletions } from '@/redux/slices/conversationSlice';
 import MessageCards from './MessageCards';
 import TypingIndicator from './TypingIndicator';
@@ -253,6 +253,8 @@ const MessageContainer = ({ messagesContainerRef, participant }: { messagesConta
 
     // Handle reply message events for this conversation
     const handleReplyReceive = (message) => {
+      const senderId = typeof message.sender === 'object' ? message.sender?._id : message.sender;
+      if (senderId === user._id) return;
       if (message.conversation === conversationId) {
         dispatch(addMessage({
           ...message,
@@ -308,11 +310,17 @@ const MessageContainer = ({ messagesContainerRef, participant }: { messagesConta
         if (!userKeyExists) {
           console.log('⚠️ No keys found for current user, generating NEW keys...');
           try {
-            const { publicKey, privateKey, publicKeyForBackend } = await generateKeyPair();
-            storePrivateKey(conversationId, user._id, privateKey);
+            const { publicKey, privateKeyId, publicKeyForBackend, identityPublicKey, keySignature } =
+              await generateKeyPair(conversationId, user._id);
+            storePrivateKey(conversationId, user._id, privateKeyId);
             storeUserPublicKey(conversationId, user._id, publicKey);
             console.log('📤 Sending new public key to backend...');
-            await exchangePublicKey(conversationId, publicKeyForBackend);
+            await exchangePublicKey(
+              conversationId,
+              publicKeyForBackend,
+              identityPublicKey,
+              keySignature
+            );
             console.log('✅ Keys generated, stored locally, and public key sent to backend');
           } catch (error) {
             console.error('❌ Auto key generation failed:', error);
@@ -381,6 +389,7 @@ const MessageContainer = ({ messagesContainerRef, participant }: { messagesConta
   };
 
   const handleNote = (msgId, selectedText) => {
+    setCurrentMessageId(msgId);
     setSelectedText(selectedText);
     setShowNoteModal(true);
   };
@@ -456,13 +465,15 @@ const MessageContainer = ({ messagesContainerRef, participant }: { messagesConta
     >
       <div>
         {isLoading && (
-          <div className="text-center siz-8 py-2 relative">
-            <div className="msg-loader">
-              <div className="circle"></div>
-              <div className="circle"></div>
-              <div className="circle"></div>
-              <div className="circle"></div>
-              <div className="circle"></div>
+          <div
+            className="message-loader-container"
+            style={{ '--loader-color': emojiColor[themeIndex] || emojiColor[0] } as React.CSSProperties}
+            aria-label="Loading messages"
+            role="status"
+          >
+            <div className="message-loader">
+              <span className="message-loader__ring" />
+              <span className="message-loader__ring" />
             </div>
           </div>
         )}
@@ -498,9 +509,7 @@ const MessageContainer = ({ messagesContainerRef, participant }: { messagesConta
                   msg={msg}
                   isOwnMessage={isOwnMessage}
                   themeIndex={themeIndex}
-                  onImageClick={(index) => handleImageClick(index, msg.media
-                    .filter(media => media.type === "image")
-                    .map(media => ({ img: `${BASE_URL}${media.url}` })))}
+                  onImageClick={(index, images) => handleImageClick(index, images)}
                   buttonRef={buttonRefs.current[msg._id || msg.clientTempId]}
                   openDialog={(messageId, messageText, buttonRect) => openDialog(messageId, messageText, buttonRect)}
                   retryMessage={() => retryMessage(msg.clientTempId)}
@@ -537,6 +546,8 @@ const MessageContainer = ({ messagesContainerRef, participant }: { messagesConta
         <NoteModal
           open={showNoteModal}
           selectedText={selectedText}
+          classId={conversationId}
+          messageId={currentMessageId}
           onSave={handleSaveNote}
           onClose={() => setShowNoteModal(false)}
         />

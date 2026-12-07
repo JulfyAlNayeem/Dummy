@@ -1,6 +1,6 @@
 // @ts-nocheck
 import React, { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { BiArrowBack } from 'react-icons/bi';
 import ChattabActivePersonsSidebar from '../drawer/ChattabActivePersonsSidebar';
 import ThemeDrawer from '../drawer/ThemeDrawer';
@@ -25,6 +25,7 @@ const ChatTabNavbar = ({
   onBackClick
 }: any): JSX.Element => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { user, socket }: any = useUserAuth();
   const [showActivePersons, setShowActivePersons] = React.useState<boolean>(false);
   const [activeUsers, setActiveUsers] = useState<any[]>([]); // State for active users
@@ -36,37 +37,45 @@ const ChatTabNavbar = ({
   const otherParticipant = !isGroup ? participants?.find((p) => p._id !== user._id) : null;
   const profileImage = newParticipant?.image || (isGroup ? group?.image : otherParticipant?.image) || defaultProfileImage;
   const displayName = newParticipant?.name || (isGroup ? group?.name : otherParticipant?.name) || 'Unknown';
+  const isConversationPanel = /\/(encryption|forms|notes)\/?$/.test(location.pathname);
 
-  // Call handlers
-  const handleAudioCall = async () => {
-    try {
-      if (isGroup) {
-        const pIds = participants?.map(p => p._id || p) || [];
-        await callActions?.initiateGroupCall(convId, 'audio', pIds);
-      } else {
-        const calleeId = otherParticipant?._id;
-        if (!calleeId) return;
-        await callActions?.initiateCall(calleeId, 'audio', convId);
-      }
-    } catch (e) {
-      toast.error('Microphone permission required');
+  const handleCloseSidebar = () => {
+    setSidebarOpen(false);
+    if (isConversationPanel) {
+      navigate(location.pathname.replace(/\/(encryption|forms|notes)\/?$/, ""));
     }
   };
 
-  const handleVideoCall = async () => {
-    try {
-      if (isGroup) {
-        const pIds = participants?.map(p => p._id || p) || [];
-        await callActions?.initiateGroupCall(convId, 'video', pIds);
-      } else {
-        const calleeId = otherParticipant?._id;
-        if (!calleeId) return;
-        await callActions?.initiateCall(calleeId, 'video', convId);
-      }
-    } catch (e) {
-      toast.error('Camera/Microphone permission required');
-    }
-  };
+  // Calling buttons are intentionally disabled.
+  // const handleAudioCall = async () => {
+  //   try {
+  //     if (isGroup) {
+  //       const pIds = participants?.map(p => p._id || p) || [];
+  //       await callActions?.initiateGroupCall(convId, 'audio', pIds);
+  //     } else {
+  //       const calleeId = otherParticipant?._id;
+  //       if (!calleeId) return;
+  //       await callActions?.initiateCall(calleeId, 'audio', convId);
+  //     }
+  //   } catch (e) {
+  //     toast.error('Microphone permission required');
+  //   }
+  // };
+
+  // const handleVideoCall = async () => {
+  //   try {
+  //     if (isGroup) {
+  //       const pIds = participants?.map(p => p._id || p) || [];
+  //       await callActions?.initiateGroupCall(convId, 'video', pIds);
+  //     } else {
+  //       const calleeId = otherParticipant?._id;
+  //       if (!calleeId) return;
+  //       await callActions?.initiateCall(calleeId, 'video', convId);
+  //     }
+  //   } catch (e) {
+  //     toast.error('Camera/Microphone permission required');
+  //   }
+  // };
 
   useEffect(() => {
     if (!user?._id || !convId || !isGroup) return;
@@ -116,8 +125,8 @@ const ChatTabNavbar = ({
       </h1>
 
       <div className="ml-auto relative flex items-center gap-4">
-        {/* Audio Call Button */}
-        <button
+        {/* Calling buttons disabled intentionally. */}
+        {/* <button
           onClick={handleAudioCall}
           className={themeNavbarIcon(themeIndex, "cursor-pointer hover:opacity-80 transition-opacity")}
           title="Audio Call"
@@ -125,14 +134,13 @@ const ChatTabNavbar = ({
           <Phone className="size-5" />
         </button>
 
-        {/* Video Call Button */}
         <button
           onClick={handleVideoCall}
           className={themeNavbarIcon(themeIndex, "cursor-pointer hover:opacity-80 transition-opacity")}
           title="Video Call"
         >
           <Video className="size-5" />
-        </button>
+        </button> */}
 
         {isGroup && (
           <>
@@ -174,8 +182,8 @@ const ChatTabNavbar = ({
       <ChatTabSidebar
         profileImage={profileImage}
         name={displayName}
-        isOpen={sidebarOpen}
-        onClose={() => setSidebarOpen(false)}
+        isOpen={sidebarOpen || isConversationPanel}
+        onClose={handleCloseSidebar}
       />
     </nav>
   );

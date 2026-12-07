@@ -23,8 +23,9 @@ import {
   LogOut,
   ShieldBan,
   Calendar,
+  StickyNote,
 } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { generatePath, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useUserAuth } from '@/context-reducer/UserAuthContext';
 import ProfilePictureUploader from "../settings/ProfilePictureUploader";
 import { FaCamera } from 'react-icons/fa';
@@ -47,10 +48,12 @@ import { useDispatch } from "react-redux";
 import toast from 'react-hot-toast';
 import { useBlockUserMutation } from "@/redux/api/user/userApi";
 import { logout } from "@/redux/slices/authSlice";
-import EndToEndEncryptionSetting from "../chatTabSidebarScreens/EndToEndEncryptionSettingNew";
+import EndToEndEncryptionSetting from "../chatTabSidebarScreens/EndToEndEncryptionSettingPage";
+import FormsPanel from "./ChatTabSidebar/Forms/FormsPanel";
+import NotesPanel from "@/components/shared/NotesPanel";
 import ConversationReminders from "../chatTabSidebarScreens/remiders/ConversationReminders";
 import { useUpdateClassMutation } from '@/redux/api/classGroup/classApi';
-import FormsPanel from "./ChatTabSidebar/Forms/FormsPanel";
+import { APP_ROUTES } from "@/routes/appRoutes/APP_ROUTES";
 import { useCall } from "@/components/Call/CallProvider";
 
 // Import extracted components
@@ -72,6 +75,11 @@ const ChatTabSidebar = ({ profileImage, name, isOpen, onClose }: { profileImage:
 
   const dispatch = useDispatch();
   const navigate = useNavigate();
+  const location = useLocation();
+  const { convId: routeConversationId } = useParams();
+  const isEncryptionSettings = location.pathname.endsWith("/encryption");
+  const isFormsPage = location.pathname.endsWith("/forms");
+  const isNotesPage = location.pathname.endsWith("/notes");
   const { user }: any = useUserAuth();
   const [blockUser]: any = useBlockUserMutation();
   const callActions: any = useCall();
@@ -143,13 +151,20 @@ const ChatTabSidebar = ({ profileImage, name, isOpen, onClose }: { profileImage:
   };
 
   const handleEncryption = () => {
-    setOpen(true);
-    setOpenSettingtext("end-to-end encryption");
+    const targetConversationId = conversationId || routeConversationId;
+    if (!targetConversationId || targetConversationId === "empty" || targetConversationId === "new") {
+      toast.error("Encryption settings are available after a conversation starts.");
+      return;
+    }
+    navigate(generatePath(APP_ROUTES.ENCRYPTION_SETTINGS, { convId: targetConversationId }));
   };
 
   const handleCloseEncryption = () => {
-    setOpen(false);
-    setOpenSettingtext("");
+    navigate(location.pathname.replace(/\/encryption\/?$/, ""));
+  };
+
+  const handleCloseForms = () => {
+    navigate(location.pathname.replace(/\/forms\/?$/, ""));
   };
 
   const handleReminders = () => {
@@ -163,13 +178,25 @@ const ChatTabSidebar = ({ profileImage, name, isOpen, onClose }: { profileImage:
   };
 
   const handleForms = () => {
-    setOpen(true);
-    setOpenSettingtext("forms");
+    const targetConversationId = conversationId || routeConversationId;
+    if (!targetConversationId || targetConversationId === "empty" || targetConversationId === "new") {
+      toast.error("Forms are available after a conversation starts.");
+      return;
+    }
+    navigate(generatePath(APP_ROUTES.CONVERSATION_FORMS, { convId: targetConversationId }));
   };
 
-  const handleCloseForms = () => {
-    setOpen(false);
-    setOpenSettingtext("");
+  const handleNotes = () => {
+    const targetConversationId = conversationId || routeConversationId;
+    if (!targetConversationId || targetConversationId === "empty" || targetConversationId === "new") {
+      toast.error("Notes are available after a conversation starts.");
+      return;
+    }
+    navigate(generatePath(APP_ROUTES.CONVERSATION_NOTES, { convId: targetConversationId }));
+  };
+
+  const handleCloseNotes = () => {
+    navigate(location.pathname.replace(/\/notes\/?$/, ""));
   };
 
   const handleLogout = async () => {
@@ -177,6 +204,7 @@ const ChatTabSidebar = ({ profileImage, name, isOpen, onClose }: { profileImage:
       toast.success("Logged out successfully", { duration: 3000 });
       dispatch(logout());
       localStorage.clear();
+      sessionStorage.removeItem("msg_token");
       navigate("/signin");
     } catch (error) {
       console.error("Error logging out:", error);
@@ -247,39 +275,40 @@ const ChatTabSidebar = ({ profileImage, name, isOpen, onClose }: { profileImage:
     { icon: Sparkles, title: "Word effects", onClick: () => { } },
   ];
 
-  const handleAudioCall = async () => {
-    try {
-      if (isGroup) {
-        const participantIds = fullConversation?.group?.participants?.map(p => p._id || p) || [];
-        await callContext.initiateGroupCall(conversationId, 'audio', participantIds);
-      } else {
-        const calleeId = participant?._id || participant;
-        await callContext.initiateCall(calleeId, 'audio', conversationId);
-      }
-      onClose(); // Close sidebar when call starts
-    } catch (error) {
-      toast.error('Failed to start audio call. Please check microphone permissions.');
-    }
-  };
+  // Calling buttons are intentionally disabled.
+  // const handleAudioCall = async () => {
+  //   try {
+  //     if (isGroup) {
+  //       const participantIds = fullConversation?.group?.participants?.map(p => p._id || p) || [];
+  //       await callContext.initiateGroupCall(conversationId, 'audio', participantIds);
+  //     } else {
+  //       const calleeId = participant?._id || participant;
+  //       await callContext.initiateCall(calleeId, 'audio', conversationId);
+  //     }
+  //     onClose();
+  //   } catch (error) {
+  //     toast.error('Failed to start audio call. Please check microphone permissions.');
+  //   }
+  // };
 
-  const handleVideoCall = async () => {
-    try {
-      if (isGroup) {
-        const participantIds = fullConversation?.group?.participants?.map(p => p._id || p) || [];
-        await callContext.initiateGroupCall(conversationId, 'video', participantIds);
-      } else {
-        const calleeId = participant?._id || participant;
-        await callContext.initiateCall(calleeId, 'video', conversationId);
-      }
-      onClose();
-    } catch (error) {
-      toast.error('Failed to start video call. Please check camera/microphone permissions.');
-    }
-  };
+  // const handleVideoCall = async () => {
+  //   try {
+  //     if (isGroup) {
+  //       const participantIds = fullConversation?.group?.participants?.map(p => p._id || p) || [];
+  //       await callContext.initiateGroupCall(conversationId, 'video', participantIds);
+  //     } else {
+  //       const calleeId = participant?._id || participant;
+  //       await callContext.initiateCall(calleeId, 'video', conversationId);
+  //     }
+  //     onClose();
+  //   } catch (error) {
+  //     toast.error('Failed to start video call. Please check camera/microphone permissions.');
+  //   }
+  // };
 
   const actionButtons = [
-    { icon: Phone, label: "Audio", onClick: handleAudioCall },
-    { icon: Video, label: "Video", onClick: handleVideoCall },
+    // { icon: Phone, label: "Audio", onClick: handleAudioCall },
+    // { icon: Video, label: "Video", onClick: handleVideoCall },
     { icon: User, label: "Profile", onClick: () => setCurrentView("profile") },
     { icon: BellOff, label: "Mute", onClick: () => { } },
   ];
@@ -368,6 +397,16 @@ const ChatTabSidebar = ({ profileImage, name, isOpen, onClose }: { profileImage:
         </h3>
         <MessagePermissionsItem conversationId={conversationId} />
         <FormsItem onClick={handleForms} />
+        <div
+          className="flex items-center px-4 py-3 hover:bg-white/10 transition-colors cursor-pointer rounded-xl"
+          onClick={handleNotes}
+        >
+          <StickyNote className="h-5 w-5 text-gray-100 mr-4 flex-shrink-0" />
+          <div className="flex-1">
+            <div className="text-gray-100 text-sm font-medium">Notes</div>
+            <div className="text-gray-100/80 text-xs">View and manage notes</div>
+          </div>
+        </div>
         <DisappearingMessagesItem conversationId={conversationId} />
         <div className="space-y-1">
           {privacyItems.map((item, index) => (
@@ -398,14 +437,34 @@ const ChatTabSidebar = ({ profileImage, name, isOpen, onClose }: { profileImage:
     <div>
       {/* Overlay */}
       <div
-        className="fixed inset-0 bg-black/50 z-[120] animate__animated animate__slideInRight"
+        className="fixed inset-y-0 left-0 md:left-[40%] right-0 bg-black/50 z-[120] animate__animated animate__slideInRight"
         onClick={onClose}
       />
 
       {/* End-to-end Encryption Panel */}
-      {open && openSettingtext === "end-to-end encryption" && (
+      {isEncryptionSettings && (
         <div className="fixed top-0 right-0 w-full md:w-3/5 h-full z-[120] bg-gray-900 animate__animated animate__slideInRight">
           <EndToEndEncryptionSetting onClose={handleCloseEncryption} />
+        </div>
+      )}
+
+      {isFormsPage && (
+        <div className="fixed top-0 right-0 w-full md:w-3/5 h-full z-[120] bg-gray-900 animate__animated animate__slideInRight">
+          <FormsPanel
+            conversationId={conversationId || routeConversationId}
+            onClose={handleCloseForms}
+          />
+        </div>
+      )}
+
+      {isNotesPage && (
+        <div className="fixed top-0 right-0 w-full md:w-3/5 h-full z-[120] bg-gray-900 animate__animated animate__slideInRight">
+          <NotesPanel
+            classId={conversationId || routeConversationId}
+            currentUserId={user?._id}
+            isTeacher={isAdminOrTeacher}
+            onClose={handleCloseNotes}
+          />
         </div>
       )}
 
@@ -434,16 +493,6 @@ const ChatTabSidebar = ({ profileImage, name, isOpen, onClose }: { profileImage:
         </div>
       )}
 
-      {/* Forms Panel */}
-      {open && openSettingtext === "forms" && (
-        <div className="fixed top-0 right-0 w-full md:w-3/5 h-full z-[120] bg-gray-900 animate__animated animate__slideInRight">
-          <FormsPanel
-            conversationId={conversationId}
-            onClose={handleCloseForms}
-          />
-        </div>
-      )}
-
       {/* Report Dialog */}
       <ReportDialog
         isOpen={isReportDialogOpen}
@@ -462,7 +511,7 @@ const ChatTabSidebar = ({ profileImage, name, isOpen, onClose }: { profileImage:
       />
 
       {/* Sidebar */}
-      {!open && (
+      {!open && !isEncryptionSettings && !isFormsPage && !isNotesPage && (
         <div
           className={`fixed top-0 right-0 w-72 h-full ${sheetColor[themeIndex] || sheetColor[0]} text-gray-100 rounded-tl-3xl rounded-bl-3xl overflow-y-auto shadow-2xl z-[120] animate__animated animate__slideInRight animate__faster`}
         >

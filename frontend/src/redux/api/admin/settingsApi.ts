@@ -1,6 +1,7 @@
 // @ts-nocheck
 import { BASE_URL } from "@/utils/baseUrls"
 import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react"
+import { prepareAuthHeaders } from "@/utils/authHeaders";
 
 /**
  * Settings API slice for admin settings management
@@ -10,9 +11,15 @@ export const settingsApi = createApi({
   baseQuery: fetchBaseQuery({
     baseUrl: `${BASE_URL}admin`,
     credentials: "include",
+    prepareHeaders: prepareAuthHeaders,
   }),
-  tagTypes: ["AdminSettings"],
+  tagTypes: ["AdminSettings", "PublicSettings"],
   endpoints: (builder) => ({
+    getPublicAdminSettings: builder.query({
+      query: () => "/public-settings",
+      providesTags: ["PublicSettings"],
+    }),
+
     // Get Admin Settings
     getAdminSettings: builder.query({
       query: () => "/settings",
@@ -26,7 +33,7 @@ export const settingsApi = createApi({
         method: "PUT",
         body: settings,
       }),
-      invalidatesTags: ["AdminSettings"],
+      invalidatesTags: ["AdminSettings", "PublicSettings"],
       // Optimistic update
       async onQueryStarted(patch, { dispatch, queryFulfilled }) {
         const patchResult = dispatch(
@@ -44,4 +51,8 @@ export const settingsApi = createApi({
   }),
 })
 
-export const { useGetAdminSettingsQuery, useUpdateAdminSettingsMutation } = settingsApi
+export const {
+  useGetAdminSettingsQuery,
+  useGetPublicAdminSettingsQuery,
+  useUpdateAdminSettingsMutation,
+} = settingsApi

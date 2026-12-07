@@ -1,5 +1,6 @@
 // @ts-nocheck
 import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react";
+import { prepareAuthHeaders } from "@/utils/authHeaders";
 import { BASE_URL } from "@/utils/baseUrls";
 
 export const socialApi = createApi({
@@ -7,6 +8,7 @@ export const socialApi = createApi({
   baseQuery: fetchBaseQuery({
     baseUrl: `${BASE_URL}social`,
     credentials: "include",
+    prepareHeaders: prepareAuthHeaders,
   }),
   tagTypes: ["Posts", "Post", "Stories", "Profile"],
   endpoints: (builder) => ({
@@ -19,7 +21,7 @@ export const socialApi = createApi({
       providesTags: (result) =>
         result?.posts
           ? [
-              ...result.posts.map(({ id }) => ({ type: "Post", id: id })),
+              ...result.posts.map(({ _id }) => ({ type: "Post", id: _id })),
               { type: "Posts", id: "LIST" },
             ]
           : [{ type: "Posts", id: "LIST" }],
@@ -60,10 +62,10 @@ export const socialApi = createApi({
       ],
     }),
 
-    // POST /social/posts/:postId/reactions
+    // POST /social/posts/:postId/reaction
     addReaction: builder.mutation({
       query: ({ postId, data }) => ({
-        url: `/posts/${postId}/reactions`,
+        url: `/posts/${postId}/reaction`,
         method: "POST",
         body: data,
       }),
@@ -86,10 +88,10 @@ export const socialApi = createApi({
       ],
     }),
 
-    // POST /social/comments/:commentId/replies
+    // POST /social/posts/:postId/comments/:commentId/replies
     addReply: builder.mutation({
-      query: ({ commentId, data }) => ({
-        url: `/comments/${commentId}/replies`,
+      query: ({ postId, commentId, data }) => ({
+        url: `/posts/${postId}/comments/${commentId}/replies`,
         method: "POST",
         body: data,
       }),

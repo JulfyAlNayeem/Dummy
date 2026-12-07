@@ -2,11 +2,11 @@ import jwt from "jsonwebtoken";
 import { getToken, removeToken, storeToken } from "../src/common/utils/redis-token-store.js";
 import User from "../src/common/models/userModel.js";
 
-
 const isLogin = async (req, res, next) => {
   try {
     // First try to get token from cookies (preferred, more secure)
-    let token = req.cookies?.accessToken || req.cookies?.access_token;
+    const cookieToken = req.cookies?.accessToken || req.cookies?.access_token;
+    let token = cookieToken;
     // Fallback to Authorization header for backwards compatibility
     if (!token) {
       const authHeader = req.headers["authorization"];

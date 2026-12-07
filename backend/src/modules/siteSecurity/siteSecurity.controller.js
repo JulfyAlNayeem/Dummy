@@ -1,16 +1,29 @@
-
-
 import jwt from "jsonwebtoken";
 import SiteSecurityMessage from "./models/siteSecurityMessageModel.js";
+import logger from "../../common/utils/logger.js";
 
 
 // JWT secret just for signing — keep this in .env
-const JWT_SECRET = process.env.JWT_SECRET || "fallback_secret";
+const getJwtSecret = () => {
+  if (!process.env.JWT_SECRET) {
+    throw new Error("JWT_SECRET is required for site verification");
+  }
+  return process.env.JWT_SECRET;
+};
+
+const isProduction = process.env.NODE_ENV === "production";
 
 const COOKIE_OPTIONS = {
   httpOnly: true,
-  secure: false,          // HTTP, not HTTPS
-  sameSite: "lax",
+  // Cross-origin deployments (Netlify frontend + Render backend) require
+  // secure:true + sameSite:"none" — browsers refuse to send "lax" cookies
+  // on cross-site fetch/XHR requests, which is exactly what RTK Query makes.
+  // "lax" only works when frontend and backend share the same origin (e.g.
+  // your VPS, where both are served from one domain) — that's why this
+  // worked there but silently failed after the cookie was never resent
+  // back to the server on the split Netlify/Render deployment.
+  secure: isProduction,
+  sameSite: isProduction ? "none" : "lax",
   maxAge: 24 * 60 * 60 * 1000, // 1 day
 };
 
@@ -35,10 +48,10 @@ export const createSiteSecurityMessage = async (req, res) => {
       data: savedMessage,
     });
   } catch (error) {
+    logger.error({ error: error.message }, "Create site security message failed");
     res.status(500).json({
       success: false,
       message: "Error creating site security message",
-      error: error.message,
     });
   }
 };
@@ -89,7 +102,7 @@ export const verifySiteSecurityMessage = async (req, res) => {
     }
 
     // Sign token and set cookie
-    const token = jwt.sign({ verified: true }, JWT_SECRET, { expiresIn: "1d" });
+    const token = jwt.sign({ verified: true }, getJwtSecret(), { expiresIn: "1d" });
     res.cookie("site_verified", token, COOKIE_OPTIONS);
 
     return res.status(200).json({
@@ -101,11 +114,10 @@ export const verifySiteSecurityMessage = async (req, res) => {
       },
     });
   } catch (error) {
-    console.error("Verify site security error:", error);
+    logger.error({ error: error.message }, "Verify site security message failed");
     res.status(500).json({
       success: false,
       message: "Error verifying security Pin",
-      error: error.message,
     });
   }
 };
@@ -119,12 +131,16 @@ export const checkSiteVerification = async (req, res) => {
       return res.status(200).json({ verified: false });
     }
 
-    jwt.verify(token, JWT_SECRET);
+    jwt.verify(token, getJwtSecret());
     return res.status(200).json({ verified: true });
 
   } catch {
     // Expired or tampered token
-    res.clearCookie("site_verified");
+    res.clearCookie("site_verified", {
+      httpOnly: COOKIE_OPTIONS.httpOnly,
+      secure: COOKIE_OPTIONS.secure,
+      sameSite: COOKIE_OPTIONS.sameSite,
+    });
     return res.status(200).json({ verified: false });
   }
 };
@@ -174,10 +190,10 @@ export const getSiteSecurityMessages = async (req, res) => {
       }))
     });
   } catch (error) {
+    logger.error({ error: error.message }, "Get site security messages failed");
     res.status(500).json({
       success: false,
       message: 'Error retrieving site security messages',
-      error: error.message
     });
   }
 };

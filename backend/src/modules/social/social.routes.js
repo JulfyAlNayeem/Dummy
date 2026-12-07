@@ -25,10 +25,10 @@ router.post('/posts', isLogin, async (req, res) => {
       return res.status(400).json({ message: 'A post must contain text or an image.' });
     }
 
-    const post = new Post({ user: req.user._id, content, mediaUrls });
+    const post = new Post({ user: req.user._id, content: content.trim(), mediaUrls });
     await post.save();
     const populatedPost = await Post.findById(post._id).populate('user', 'name');
-    req.io.emit('newPost', populatedPost);
+    req.io.emit('social:postCreated', populatedPost);
     res.status(201).json(populatedPost);
   } catch (err) {
     res.status(400).json({ message: err.message });
@@ -48,7 +48,7 @@ router.put('/posts/:postId', isLogin, async (req, res) => {
     post.content = content;
     await post.save();
     const populatedPost = await Post.findById(postId).populate('user', 'name');
-    req.io.emit('postUpdated', populatedPost);
+    req.io.emit('social:postUpdated', populatedPost);
     res.json(populatedPost);
   } catch (err) {
     res.status(400).json({ message: err.message });
@@ -65,7 +65,7 @@ router.delete('/posts/:postId', isLogin, async (req, res) => {
       return res.status(403).json({ message: 'Unauthorized: You can only delete your own posts' });
     }
     await Post.deleteOne({ _id: postId });
-    req.io.emit('postDeleted', postId);
+    req.io.emit('social:postDeleted', postId);
     res.json({ message: 'Post deleted' });
   } catch (err) {
     res.status(400).json({ message: err.message });
@@ -77,12 +77,15 @@ router.post('/posts/:postId/reaction', isLogin, async (req, res) => {
   const { postId } = req.params;
   const { type } = req.body;
   try {
+    if (!['like', 'love', 'haha', 'wow', 'sad', 'angry'].includes(type)) {
+      return res.status(400).json({ message: 'Invalid reaction type.' });
+    }
     const post = await Post.findById(postId);
     if (!post) return res.status(404).json({ message: 'Post not found' });
     post.reactions[type] = (post.reactions[type] || 0) + 1;
     await post.save();
     const populatedPost = await Post.findById(postId).populate('user', 'name');
-    req.io.emit('postUpdated', populatedPost);
+    req.io.emit('social:postUpdated', populatedPost);
     res.json(populatedPost);
   } catch (err) {
     res.status(400).json({ message: err.message });
@@ -98,8 +101,11 @@ router.post('/posts/:postId/comments', isLogin, async (req, res) => {
     if (!post) return res.status(404).json({ message: 'Post not found' });
     post.comments.push({ user: req.user._id, text });
     await post.save();
-    const populatedPost = await Post.findById(postId).populate('user', 'name').populate('comments.user', 'name');
-    req.io.emit('postUpdated', populatedPost);
+    const populatedPost = await Post.findById(postId)
+      .populate('user', 'name')
+      .populate('comments.user', 'name')
+      .populate('comments.replies.user', 'name');
+    req.io.emit('social:postUpdated', populatedPost);
     res.json(populatedPost);
   } catch (err) {
     res.status(400).json({ message: err.message });
@@ -117,8 +123,11 @@ router.post('/posts/:postId/comments/:commentId/replies', isLogin, async (req, r
     if (!comment) return res.status(404).json({ message: 'Comment not found' });
     comment.replies.push({ user: req.user._id, text });
     await post.save();
-    const populatedPost = await Post.findById(postId).populate('user', 'name').populate('comments.user', 'name');
-    req.io.emit('postUpdated', populatedPost);
+    const populatedPost = await Post.findById(postId)
+      .populate('user', 'name')
+      .populate('comments.user', 'name')
+      .populate('comments.replies.user', 'name');
+    req.io.emit('social:postUpdated', populatedPost);
     res.json(populatedPost);
   } catch (err) {
     res.status(400).json({ message: err.message });

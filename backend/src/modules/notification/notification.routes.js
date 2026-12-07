@@ -5,8 +5,8 @@ import {
   markNotificationAsRead,
   markAllNotificationsAsRead,
   deleteNotification,
-  clearAllNotifications,
   getUnreadNotificationCount,
+  clearAllNotifications,
   updateNotificationSettings,
   getNotificationSettings,
 } from "./notification.controller.js"

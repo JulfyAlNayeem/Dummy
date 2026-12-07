@@ -3,7 +3,7 @@
 FROM node:24-alpine AS build
 
 # Accept build arguments
-ARG VITE_API_URL=/api/
+ARG VITE_API_URL=/api
 
 WORKDIR /app
 
@@ -16,7 +16,10 @@ COPY frontend/package.json ./frontend/
 
 # Install dependencies for frontend workspace only
 RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store \
-    pnpm install --frozen-lockfile --filter alfajr
+    pnpm install --frozen-lockfile --filter alfajr --ignore-scripts
+
+# Rebuild esbuild binary (needed by vite build)
+RUN pnpm --filter alfajr rebuild esbuild
 
 # Copy frontend source code
 COPY frontend/ ./frontend/
