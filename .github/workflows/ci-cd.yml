@@ -103,7 +103,7 @@ jobs:
 
     - name: Build frontend
       run: pnpm run build
-      working-directory: frontend/frontend
+      working-directory: frontend
       env:
         CI: false
 
