@@ -14,7 +14,7 @@ const MONTHS = [
 const COLOR_MAP = {
   green: { bg: "bg-green-500", ring: "ring-green-400", text: "text-green-400", label: "All accepted" },
   yellow: { bg: "bg-yellow-500", ring: "ring-yellow-400", text: "text-yellow-400", label: "Partially accepted" },
-  red: { bg: "bg-red-500", ring: "ring-red-400", text: "text-red-400", label: "Not submitted" },
+  red: { bg: "bg-red-500", ring: "ring-red-400", text: "text-red-400", label: "Past due, not submitted" },
   gray: { bg: "bg-gray-500", ring: "ring-gray-400", text: "text-gray-400", label: "Pending review" },
 };
 
@@ -25,6 +25,7 @@ const COLOR_MAP = {
 const CalendarStatus = ({ assignment, onClose }: any): JSX.Element => {
   const { user }: any = useUserAuth();
   const now = new Date();
+  const todayDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
   const [year, setYear] = useState<number>(now.getFullYear());
   const [month, setMonth] = useState<number>(now.getMonth());
   const assignees = (assignment.assignees || [])
@@ -170,7 +171,11 @@ const CalendarStatus = ({ assignment, onClose }: any): JSX.Element => {
                     }
 
                     const dateStr = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-                    const color = dateColorMap[dateStr];
+                    const entryColor = dateColorMap[dateStr];
+                    const color =
+                      entryColor === "red" && dateStr >= todayDate
+                        ? undefined
+                        : entryColor;
                     const colorConfig = color ? COLOR_MAP[color] : null;
                     const isToday =
                       day === now.getDate() &&

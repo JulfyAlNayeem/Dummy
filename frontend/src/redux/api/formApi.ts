@@ -74,6 +74,14 @@ export const formApi = createApi({
       invalidatesTags: ["FormAssignments"],
     }),
 
+    deleteAssignment: builder.mutation({
+      query: (assignmentId) => ({
+        url: `/assignments/${assignmentId}`,
+        method: "DELETE",
+      }),
+      invalidatesTags: ["FormAssignments", "FormSubmissions", "CalendarStatus"],
+    }),
+
     // ─── Submissions ───
 
     submitForm: builder.mutation({
@@ -138,6 +146,7 @@ export const {
   useGetMyAssignmentsQuery,
   useGetAssignmentsByConversationQuery,
   useDeactivateAssignmentMutation,
+  useDeleteAssignmentMutation,
   // Submissions
   useSubmitFormMutation,
   useGetSubmissionsQuery,

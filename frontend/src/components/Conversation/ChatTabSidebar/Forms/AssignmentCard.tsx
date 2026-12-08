@@ -7,13 +7,21 @@ import {
   Clock,
   FileText,
   XCircle,
+  Trash2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
   useDeactivateAssignmentMutation,
+  useDeleteAssignmentMutation,
 } from "@/redux/api/formApi";
 import { useUserAuth } from "@/context-reducer/UserAuthContext";
+import { useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
 
 import FormFiller from "./FormFiller";
@@ -35,11 +43,18 @@ const AssignmentCard = ({ assignment, conversationId }: any): JSX.Element => {
   const { user }: any = useUserAuth();
   const [expanded, setExpanded] = useState<boolean>(false);
   const [showFiller, setShowFiller] = useState<boolean>(false);
-  const [showReviewer, setShowReviewer] = useState<boolean>(false);
-  const [showCalendar, setShowCalendar] = useState<boolean>(false);
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const [deactivateAssignment, { isLoading: isDeactivating }]: any =
     useDeactivateAssignmentMutation();
+  const [deleteAssignment, { isLoading: isDeleting }]: any =
+    useDeleteAssignmentMutation();
+  const modalAssignmentId = searchParams.get("formAssignment");
+  const modalView = searchParams.get("formView");
+  const isCalendarOpen =
+    modalAssignmentId === assignment._id && modalView === "calendar";
+  const isReviewOpen =
+    modalAssignmentId === assignment._id && modalView === "review";
 
   const isAssigner =
     (assignment.assigner?._id || assignment.assigner || assignment.assignedBy?._id)
@@ -64,7 +79,38 @@ const AssignmentCard = ({ assignment, conversationId }: any): JSX.Element => {
     }
   };
 
-  // ─── Sub-views ───
+  const openAssignmentView = (view: "calendar" | "review"): void => {
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.set("formAssignment", assignment._id);
+    nextParams.set("formView", view);
+    setSearchParams(nextParams);
+  };
+
+  const closeAssignmentView = (): void => {
+    if (modalAssignmentId !== assignment._id) return;
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.delete("formAssignment");
+    nextParams.delete("formView");
+    setSearchParams(nextParams, { replace: true });
+  };
+
+  const handleDelete = async (): Promise<void> => {
+    if (
+      !window.confirm(
+        "Permanently delete this assignment and all its submissions? The reusable form will be kept."
+      )
+    ) {
+      return;
+    }
+
+    try {
+      await deleteAssignment(assignment._id).unwrap();
+      toast.success("Assignment and submissions deleted.");
+    } catch (error) {
+      toast.error(error?.data?.message || "Failed to delete assignment.");
+    }
+  };
+
   if (showFiller) {
     return (
       <FormFiller
@@ -74,25 +120,8 @@ const AssignmentCard = ({ assignment, conversationId }: any): JSX.Element => {
     );
   }
 
-  if (showReviewer) {
-    return (
-      <SubmissionReviewer
-        assignment={assignment}
-        onClose={() => setShowReviewer(false)}
-      />
-    );
-  }
-
-  if (showCalendar) {
-    return (
-      <CalendarStatus
-        assignment={assignment}
-        onClose={() => setShowCalendar(false)}
-      />
-    );
-  }
-
   return (
+    <>
     <div className="bg-gray-800/60 rounded-lg border border-gray-700/50 overflow-hidden">
       {/* Header */}
       <button
@@ -176,7 +205,7 @@ const AssignmentCard = ({ assignment, conversationId }: any): JSX.Element => {
               size="sm"
               variant="outline"
               className="border-gray-600 text-gray-700 hover:bg-gray-700 text-xs gap-1"
-              onClick={() => setShowCalendar(true)}
+              onClick={() => openAssignmentView("calendar")}
             >
               <CalendarDays className="h-3.5 w-3.5" /> Calendar
             </Button>
@@ -197,7 +226,7 @@ const AssignmentCard = ({ assignment, conversationId }: any): JSX.Element => {
               <Button
                 size="sm"
                 className="bg-green-600 hover:bg-green-700 text-white text-xs gap-1"
-                onClick={() => setShowReviewer(true)}
+                onClick={() => openAssignmentView("review")}
               >
                 <FileText className="h-3.5 w-3.5" /> Review
               </Button>
@@ -216,10 +245,41 @@ const AssignmentCard = ({ assignment, conversationId }: any): JSX.Element => {
                 {isDeactivating ? "Deactivating..." : "Deactivate"}
               </Button>
             )}
+            {isAssigner && (
+              <Button
+                size="sm"
+                variant="ghost"
+                className="text-red-400 hover:bg-red-500/10 text-xs gap-1"
+                onClick={handleDelete}
+                disabled={isDeleting}
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                {isDeleting ? "Deleting..." : "Delete"}
+              </Button>
+            )}
           </div>
         </div>
       )}
     </div>
+    <Dialog
+      open={isCalendarOpen || isReviewOpen}
+      onOpenChange={(open) => {
+        if (!open) closeAssignmentView();
+      }}
+    >
+      <DialogContent className="h-[85vh] w-[calc(100vw-2rem)] max-w-4xl overflow-hidden border-gray-700 bg-gray-900 p-0 text-gray-100">
+        <DialogTitle className="sr-only">
+          {isCalendarOpen ? "Assignment calendar" : "Review submissions"}
+        </DialogTitle>
+        {modalView === "calendar" && isCalendarOpen && (
+          <CalendarStatus assignment={assignment} onClose={closeAssignmentView} />
+        )}
+        {modalView === "review" && isReviewOpen && (
+          <SubmissionReviewer assignment={assignment} onClose={closeAssignmentView} />
+        )}
+      </DialogContent>
+    </Dialog>
+    </>
   );
 };
 

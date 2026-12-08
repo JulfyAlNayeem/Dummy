@@ -444,6 +444,33 @@ export const deactivateAssignment = async (req, res) => {
   }
 };
 
+/**
+ * Permanently delete an assignment and its submissions (assigner only).
+ * The reusable form template is intentionally retained.
+ */
+export const deleteAssignment = async (req, res) => {
+  try {
+    const { assignmentId } = req.params;
+    const userId = req.user._id;
+
+    const assignment = await FormAssignment.findById(assignmentId);
+    if (!assignment) {
+      return res.status(404).json({ message: "Assignment not found." });
+    }
+    if (assignment.assigner.toString() !== userId.toString()) {
+      return res.status(403).json({ message: "Only the assigner can delete this assignment." });
+    }
+
+    await FormSubmission.deleteMany({ assignment: assignment._id });
+    await assignment.deleteOne();
+
+    res.status(200).json({ message: "Assignment and submissions deleted." });
+  } catch (error) {
+    console.error("Error deleting assignment:", error);
+    res.status(500).json({ message: "Failed to delete assignment." });
+  }
+};
+
 // ──────────────────────────── SUBMISSIONS ────────────────────────────
 
 /**

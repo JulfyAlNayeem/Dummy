@@ -26,9 +26,14 @@ import {
 import FormFiller from "@/components/Conversation/ChatTabSidebar/Forms/FormFiller";
 import CalendarStatus from "@/components/Conversation/ChatTabSidebar/Forms/CalendarStatus";
 import FormCreator from "@/components/Conversation/ChatTabSidebar/Forms/FormCreator";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import DashboardLayout from "@/components/admin/DashboardLayout";
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+} from "@/components/ui/dialog";
 
 const FREQUENCY_LABELS: Record<string, string> = {
   daily: "Daily",
@@ -38,10 +43,11 @@ const FREQUENCY_LABELS: Record<string, string> = {
   monthly: "Monthly",
 };
 
-type ViewState = "list" | "fill" | "calendar" | "create";
+type ViewState = "list" | "fill" | "create";
 
 export default function FormsPage(): JSX.Element {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [view, setView] = useState<ViewState>("list");
   const [selectedAssignment, setSelectedAssignment] = useState<any>(null);
   const [formToEdit, setFormToEdit] = useState<any>(null);
@@ -67,7 +73,18 @@ export default function FormsPage(): JSX.Element {
 
   const handleCalendar = (assignment: any) => {
     setSelectedAssignment(assignment);
-    setView("calendar");
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.set("formAssignment", assignment._id);
+    nextParams.set("formView", "calendar");
+    setSearchParams(nextParams);
+  };
+
+  const closeCalendar = () => {
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.delete("formAssignment");
+    nextParams.delete("formView");
+    setSearchParams(nextParams, { replace: true });
+    setSelectedAssignment(null);
   };
 
   const handleBack = () => {
@@ -118,16 +135,20 @@ export default function FormsPage(): JSX.Element {
     );
   }
 
-  if (view === "calendar" && selectedAssignment) {
-    return (
-      <div className="min-h-screen bg-gradient-to-b from-gray-900 to-gray-800 text-white p-6">
-        <CalendarStatus assignment={selectedAssignment} onClose={handleBack} />
-      </div>
-    );
-  }
-
   // ─── Main List View ───
+  const calendarAssignment =
+    assignments.find(
+      (assignment: any) =>
+        assignment._id === searchParams.get("formAssignment")
+    ) ||
+    (selectedAssignment?._id === searchParams.get("formAssignment")
+      ? selectedAssignment
+      : null);
+  const isCalendarOpen =
+    searchParams.get("formView") === "calendar" && Boolean(calendarAssignment);
+
   return (
+    <>
     <div className="min-h-screen bg-gradient-to-b from-gray-900 to-gray-800 text-white">
       <div className="container mx-auto p-6 space-y-6 max-w-3xl">
         {/* Header */}
@@ -265,6 +286,20 @@ export default function FormsPage(): JSX.Element {
         </Tabs>
       </div>
     </div>
+    <Dialog
+      open={isCalendarOpen}
+      onOpenChange={(open) => {
+        if (!open) closeCalendar();
+      }}
+    >
+      <DialogContent className="h-[85vh] w-[calc(100vw-2rem)] max-w-4xl overflow-hidden border-gray-700 bg-gray-900 p-0 text-gray-100">
+        <DialogTitle className="sr-only">Assignment calendar</DialogTitle>
+        {calendarAssignment && (
+          <CalendarStatus assignment={calendarAssignment} onClose={closeCalendar} />
+        )}
+      </DialogContent>
+    </Dialog>
+    </>
   );
 }
 
