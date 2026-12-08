@@ -172,10 +172,9 @@ const CalendarStatus = ({ assignment, onClose }: any): JSX.Element => {
 
                     const dateStr = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
                     const entryColor = dateColorMap[dateStr];
-                    const color =
-                      entryColor === "red" && dateStr >= todayDate
-                        ? undefined
-                        : entryColor;
+                    const isNeutralDueDate =
+                      entryColor === "red" && dateStr >= todayDate;
+                    const color = isNeutralDueDate ? undefined : entryColor;
                     const colorConfig = color ? COLOR_MAP[color] : null;
                     const isToday =
                       day === now.getDate() &&
@@ -190,7 +189,9 @@ const CalendarStatus = ({ assignment, onClose }: any): JSX.Element => {
                         } ${
                           colorConfig
                             ? `${colorConfig.bg}/20 ${colorConfig.text} font-medium`
-                            : "text-gray-400 bg-gray-900 hover:bg-gray-800"
+                            : isNeutralDueDate
+                              ? "bg-gray-400/10 text-gray-300"
+                              : "text-gray-400 hover:bg-gray-800"
                         }`}
                         title={colorConfig ? `${dateStr}: ${colorConfig.label}` : dateStr}
                       >
