@@ -190,7 +190,7 @@ const CalendarStatus = ({ assignment, onClose }: any): JSX.Element => {
                         } ${
                           colorConfig
                             ? `${colorConfig.bg}/20 ${colorConfig.text} font-medium`
-                            : "text-gray-400 hover:bg-gray-800"
+                            : "text-gray-400 bg-gray-900 hover:bg-gray-800"
                         }`}
                         title={colorConfig ? `${dateStr}: ${colorConfig.label}` : dateStr}
                       >
