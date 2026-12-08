@@ -45,7 +45,7 @@ const SubmissionReviewer = ({ assignment, onClose }: any): JSX.Element => {
   }
 
   return (
-    <div className="flex flex-col h-full max-w-full bg-gray-900 text-gray-100">
+    <div className="flex h-full min-h-0 max-w-full flex-col bg-gray-900 text-gray-100">
       {/* Header */}
       <div className="flex items-center gap-3 p-4 border-b border-gray-700">
         <Button
@@ -62,7 +62,7 @@ const SubmissionReviewer = ({ assignment, onClose }: any): JSX.Element => {
       </div>
 
       {/* List */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-2">
+      <div className="min-h-0 flex-1 overflow-y-auto p-4 space-y-2">
         {isLoading ? (
           <p className="text-gray-400 text-sm text-center py-8">Loading...</p>
         ) : submissions.length === 0 ? (
@@ -183,7 +183,7 @@ const SubmissionDetail = ({ submissionId, assignment, onBack, onClose }: any): J
   }
 
   return (
-    <div className="flex flex-col h-full max-w-full bg-gray-900 text-gray-100">
+    <div className="flex h-full min-h-0 max-w-full flex-col bg-gray-900 text-gray-100">
       {/* Header */}
       <div className="flex items-center gap-3 p-4 border-b border-gray-700">
         <Button
@@ -206,7 +206,7 @@ const SubmissionDetail = ({ submissionId, assignment, onBack, onClose }: any): J
       </div>
 
       {/* Answers */}
-      <div className="flex-1 overflow-y-auto p-6 space-y-4">
+      <div className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4">
         {submission.answers?.map((answer, index) => {
           const field = fields.find(
             (f) => f._id === answer.fieldId

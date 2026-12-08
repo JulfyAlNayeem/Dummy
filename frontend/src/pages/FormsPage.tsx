@@ -292,7 +292,7 @@ export default function FormsPage(): JSX.Element {
         if (!open) closeCalendar();
       }}
     >
-      <DialogContent className="h-[85vh] w-[calc(100vw-2rem)] max-w-4xl overflow-hidden border-gray-700 bg-gray-900 p-0 text-gray-100">
+      <DialogContent className="flex h-[85vh] min-h-0 w-[calc(100vw-2rem)] max-w-4xl flex-col overflow-hidden border-gray-700 bg-gray-900 p-0 text-gray-100">
         <DialogTitle className="sr-only">Assignment calendar</DialogTitle>
         {calendarAssignment && (
           <CalendarStatus assignment={calendarAssignment} onClose={closeCalendar} />
