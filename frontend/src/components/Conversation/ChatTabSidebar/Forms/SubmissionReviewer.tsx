@@ -1,5 +1,5 @@
 // @ts-nocheck
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ArrowLeft,
   Check,
@@ -118,6 +118,25 @@ const SubmissionDetail = ({ submissionId, assignment, onBack, onClose }: any): J
   // Local review state
   const [reviews, setReviews] = useState({});
 
+  useEffect(() => {
+    if (!submission?.answers) return;
+
+    setReviews((current) => {
+      const defaults = { ...current };
+      for (const answer of submission.answers) {
+        const fieldId = answer.fieldId.toString();
+        if (
+          answer.value?.trim().toLowerCase() === "yes" &&
+          answer.reviewStatus === "pending" &&
+          !defaults[fieldId]
+        ) {
+          defaults[fieldId] = { status: "accepted", note: "" };
+        }
+      }
+      return defaults;
+    });
+  }, [submission]);
+
   const setFieldReview = (fieldId, status, note = "") => {
     setReviews((prev) => ({
       ...prev,
@@ -194,6 +213,13 @@ const SubmissionDetail = ({ submissionId, assignment, onBack, onClose }: any): J
           );
           const currentReview = reviews[answer.fieldId];
           const existingStatus = answer.reviewStatus;
+          const selectedReviewStatus =
+            currentReview?.status ||
+            (existingStatus !== "pending"
+              ? existingStatus
+              : answer.value?.trim().toLowerCase() === "yes"
+                ? "accepted"
+                : undefined);
 
           return (
             <div
@@ -239,9 +265,9 @@ const SubmissionDetail = ({ submissionId, assignment, onBack, onClose }: any): J
               <div className="pl-8 flex items-center gap-2">
                 <Button
                   size="sm"
-                  variant={currentReview?.status === "accepted" ? "default" : "outline"}
+                  variant={selectedReviewStatus === "accepted" ? "default" : "outline"}
                   className={`text-xs gap-1 ${
-                    currentReview?.status === "accepted"
+                    selectedReviewStatus === "accepted"
                       ? "bg-green-600 hover:bg-green-700 text-white"
                       : "border-green-600/50 text-green-400 hover:bg-green-500/10"
                   }`}
@@ -251,9 +277,9 @@ const SubmissionDetail = ({ submissionId, assignment, onBack, onClose }: any): J
                 </Button>
                 <Button
                   size="sm"
-                  variant={currentReview?.status === "rejected" ? "default" : "outline"}
+                  variant={selectedReviewStatus === "rejected" ? "default" : "outline"}
                   className={`text-xs gap-1 ${
-                    currentReview?.status === "rejected"
+                    selectedReviewStatus === "rejected"
                       ? "bg-red-600 hover:bg-red-700 text-white"
                       : "border-red-600/50 text-red-400 hover:bg-red-500/10"
                   }`}
