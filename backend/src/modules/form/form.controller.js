@@ -501,13 +501,31 @@ export const submitForm = async (req, res) => {
       }
     }
 
+    const autoApproved =
+      formFields.length > 0 &&
+      formFields.every((field) => {
+        const answer = answers.find(
+          (a) => a.fieldId === field._id.toString()
+        );
+        return (
+          field.type === "yes_no" &&
+          typeof answer?.value === "string" &&
+          answer.value.trim().toLowerCase() === "yes"
+        );
+      });
+
     const submission = await FormSubmission.create({
       assignment: assignmentId,
       submitter: userId,
       dueDate: submissionDueDate,
-      answers,
+      answers: answers.map((answer) => ({
+        ...answer,
+        reviewStatus: autoApproved ? "accepted" : "pending",
+        reviewNote: "",
+      })),
       fieldsSnapshot: snapshotFields(formFields),
-      status: "submitted",
+      status: autoApproved ? "accepted" : "submitted",
+      reviewedAt: autoApproved ? new Date() : null,
     });
 
     res.status(201).json({ submission });

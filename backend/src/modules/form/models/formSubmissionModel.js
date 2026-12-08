@@ -96,7 +96,7 @@ const formSubmissionSchema = new Schema(
     /**
      * Overall status derived from answer-level reviews:
      * - submitted: Awaiting review
-     * - accepted: All answers accepted  (Calendar: green)
+     * - accepted: All answers accepted, including all-yes submissions (Calendar: green)
      * - partially_accepted: At least one rejected (Calendar: yellow)
      * - not_submitted: Placeholder for calendar (Calendar: red)
      */
