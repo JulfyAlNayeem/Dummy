@@ -127,7 +127,7 @@ const SubmissionDetail = ({ submissionId, assignment, onBack, onClose }: any): J
         const fieldId = answer.fieldId.toString();
         if (
           answer.value?.trim().toLowerCase() === "yes" &&
-          answer.reviewStatus === "pending" &&
+          (!answer.reviewStatus || answer.reviewStatus === "pending") &&
           !defaults[fieldId]
         ) {
           defaults[fieldId] = { status: "accepted", note: "" };
@@ -215,7 +215,7 @@ const SubmissionDetail = ({ submissionId, assignment, onBack, onClose }: any): J
           const existingStatus = answer.reviewStatus;
           const selectedReviewStatus =
             currentReview?.status ||
-            (existingStatus !== "pending"
+            (existingStatus === "accepted" || existingStatus === "rejected"
               ? existingStatus
               : answer.value?.trim().toLowerCase() === "yes"
                 ? "accepted"
