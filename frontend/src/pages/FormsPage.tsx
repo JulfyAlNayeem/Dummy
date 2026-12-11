@@ -43,7 +43,7 @@ const FREQUENCY_LABELS: Record<string, string> = {
   monthly: "Monthly",
 };
 
-type ViewState = "list" | "fill" | "create";
+type ViewState = "list" | "create";
 
 export default function FormsPage(): JSX.Element {
   const navigate = useNavigate();
