@@ -78,7 +78,7 @@ const FormFiller = ({ assignment, onClose }: any): JSX.Element => {
   };
 
   return (
-    <div className="flex flex-col h-full max-w-full bg-gray-900 text-gray-100">
+    <div className="flex h-full min-h-0 max-w-full flex-col bg-gray-900 text-gray-100">
       {/* Header */}
       <div className="flex items-center gap-3 p-4 border-b border-gray-700">
         <Button
@@ -95,7 +95,7 @@ const FormFiller = ({ assignment, onClose }: any): JSX.Element => {
       </div>
 
       {/* Body */}
-      <div className="flex-1 overflow-y-auto p-6 space-y-6">
+      <div className="min-h-0 flex-1 overflow-y-auto p-6 space-y-6">
         {/* Due Date */}
         <div className="space-y-2">
           <Label className="text-gray-300 text-sm">Date for this submission</Label>

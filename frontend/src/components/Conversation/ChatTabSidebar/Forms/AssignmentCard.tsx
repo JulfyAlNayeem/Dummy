@@ -42,7 +42,6 @@ const FREQUENCY_LABELS = {
 const AssignmentCard = ({ assignment, conversationId }: any): JSX.Element => {
   const { user }: any = useUserAuth();
   const [expanded, setExpanded] = useState<boolean>(false);
-  const [showFiller, setShowFiller] = useState<boolean>(false);
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [deactivateAssignment, { isLoading: isDeactivating }]: any =
@@ -55,6 +54,8 @@ const AssignmentCard = ({ assignment, conversationId }: any): JSX.Element => {
     modalAssignmentId === assignment._id && modalView === "calendar";
   const isReviewOpen =
     modalAssignmentId === assignment._id && modalView === "review";
+  const isFillerOpen =
+    modalAssignmentId === assignment._id && modalView === "fill";
 
   const isAssigner =
     (assignment.assigner?._id || assignment.assigner || assignment.assignedBy?._id)
@@ -79,7 +80,7 @@ const AssignmentCard = ({ assignment, conversationId }: any): JSX.Element => {
     }
   };
 
-  const openAssignmentView = (view: "calendar" | "review"): void => {
+  const openAssignmentView = (view: "calendar" | "review" | "fill"): void => {
     const nextParams = new URLSearchParams(searchParams);
     nextParams.set("formAssignment", assignment._id);
     nextParams.set("formView", view);
@@ -110,15 +111,6 @@ const AssignmentCard = ({ assignment, conversationId }: any): JSX.Element => {
       toast.error(error?.data?.message || "Failed to delete assignment.");
     }
   };
-
-  if (showFiller) {
-    return (
-      <FormFiller
-        assignment={assignment}
-        onClose={() => setShowFiller(false)}
-      />
-    );
-  }
 
   return (
     <>
@@ -215,7 +207,7 @@ const AssignmentCard = ({ assignment, conversationId }: any): JSX.Element => {
               <Button
                 size="sm"
                 className="bg-blue-600 hover:bg-blue-700 text-white text-xs gap-1"
-                onClick={() => setShowFiller(true)}
+                onClick={() => openAssignmentView("fill")}
               >
                 <FileText className="h-3.5 w-3.5" /> Fill Form
               </Button>
@@ -262,20 +254,27 @@ const AssignmentCard = ({ assignment, conversationId }: any): JSX.Element => {
       )}
     </div>
     <Dialog
-      open={isCalendarOpen || isReviewOpen}
+      open={isCalendarOpen || isReviewOpen || isFillerOpen}
       onOpenChange={(open) => {
         if (!open) closeAssignmentView();
       }}
     >
       <DialogContent className="flex h-[85vh] min-h-0 w-[calc(100vw-2rem)] max-w-4xl flex-col overflow-hidden border-gray-700 bg-gray-900 p-0 text-gray-100">
         <DialogTitle className="sr-only">
-          {isCalendarOpen ? "Assignment calendar" : "Review submissions"}
+          {isCalendarOpen
+            ? "Assignment calendar"
+            : isReviewOpen
+              ? "Review submissions"
+              : "Fill form"}
         </DialogTitle>
         {modalView === "calendar" && isCalendarOpen && (
           <CalendarStatus assignment={assignment} onClose={closeAssignmentView} />
         )}
         {modalView === "review" && isReviewOpen && (
           <SubmissionReviewer assignment={assignment} onClose={closeAssignmentView} />
+        )}
+        {isFillerOpen && isAssignee && assignment.isActive !== false && (
+          <FormFiller assignment={assignment} onClose={closeAssignmentView} />
         )}
       </DialogContent>
     </Dialog>

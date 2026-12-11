@@ -68,7 +68,10 @@ export default function FormsPage(): JSX.Element {
 
   const handleFillForm = (assignment: any) => {
     setSelectedAssignment(assignment);
-    setView("fill");
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.set("formAssignment", assignment._id);
+    nextParams.set("formView", "fill");
+    setSearchParams(nextParams);
   };
 
   const handleCalendar = (assignment: any) => {
@@ -79,7 +82,7 @@ export default function FormsPage(): JSX.Element {
     setSearchParams(nextParams);
   };
 
-  const closeCalendar = () => {
+  const closeAssignmentModal = () => {
     const nextParams = new URLSearchParams(searchParams);
     nextParams.delete("formAssignment");
     nextParams.delete("formView");
@@ -127,16 +130,8 @@ export default function FormsPage(): JSX.Element {
     );
   }
 
-  if (view === "fill" && selectedAssignment) {
-    return (
-      <div className="min-h-screen bg-gradient-to-b from-gray-900 to-gray-800 text-white p-6">
-        <FormFiller assignment={selectedAssignment} onClose={handleBack} />
-      </div>
-    );
-  }
-
   // ─── Main List View ───
-  const calendarAssignment =
+  const modalAssignment =
     assignments.find(
       (assignment: any) =>
         assignment._id === searchParams.get("formAssignment")
@@ -144,8 +139,9 @@ export default function FormsPage(): JSX.Element {
     (selectedAssignment?._id === searchParams.get("formAssignment")
       ? selectedAssignment
       : null);
-  const isCalendarOpen =
-    searchParams.get("formView") === "calendar" && Boolean(calendarAssignment);
+  const modalView = searchParams.get("formView");
+  const isAssignmentModalOpen =
+    ["calendar", "fill"].includes(modalView || "") && Boolean(modalAssignment);
 
   return (
     <>
@@ -287,15 +283,20 @@ export default function FormsPage(): JSX.Element {
       </div>
     </div>
     <Dialog
-      open={isCalendarOpen}
+      open={isAssignmentModalOpen}
       onOpenChange={(open) => {
-        if (!open) closeCalendar();
+        if (!open) closeAssignmentModal();
       }}
     >
       <DialogContent className="flex h-[85vh] min-h-0 w-[calc(100vw-2rem)] max-w-4xl flex-col overflow-hidden border-gray-700 bg-gray-900 p-0 text-gray-100">
-        <DialogTitle className="sr-only">Assignment calendar</DialogTitle>
-        {calendarAssignment && (
-          <CalendarStatus assignment={calendarAssignment} onClose={closeCalendar} />
+        <DialogTitle className="sr-only">
+          {modalView === "calendar" ? "Assignment calendar" : "Fill form"}
+        </DialogTitle>
+        {modalAssignment && modalView === "calendar" && (
+          <CalendarStatus assignment={modalAssignment} onClose={closeAssignmentModal} />
+        )}
+        {modalAssignment && modalView === "fill" && modalAssignment.isActive !== false && (
+          <FormFiller assignment={modalAssignment} onClose={closeAssignmentModal} />
         )}
       </DialogContent>
     </Dialog>
