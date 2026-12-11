@@ -28,7 +28,7 @@ const FormFiller = ({ assignment, onClose }: any): JSX.Element => {
   const [answers, setAnswers] = useState<Record<string, any>>(() => {
     const map: Record<string, any> = {};
     fields.forEach((f: any) => {
-      map[f._id] = { value: f.type === "yes_no" ? "yes" : "", explanation: "" };
+      map[f._id] = { value: "", explanation: "" };
     });
     return map;
   });
@@ -46,7 +46,10 @@ const FormFiller = ({ assignment, onClose }: any): JSX.Element => {
     // Validation: all required answers
     for (const field of fields) {
       const ans = answers[field._id];
-      if (!ans?.value) {
+      if (field.type === "yes_no" && !["yes", "no"].includes(ans?.value)) {
+        return toast.error(`Please select Yes or No for: "${field.label}"`);
+      }
+      if (field.type === "text" && !ans?.value?.trim()) {
         return toast.error(`Please answer: "${field.label}"`);
       }
       if (field.type === "yes_no" && ans.value === "no" && !ans.explanation?.trim()) {
