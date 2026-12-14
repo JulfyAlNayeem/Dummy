@@ -9,6 +9,7 @@ import {
   Lock,
   Archive,
   Pencil,
+  UserPlus,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -35,6 +36,7 @@ const FormsPanel = ({ conversationId, onClose }: any): JSX.Element => {
   const [showCreator, setShowCreator] = useState<boolean>(false);
   const [formToEdit, setFormToEdit] = useState<any>(null);
   const [showAssigner, setShowAssigner] = useState<boolean>(false);
+  const [selfAssignMode, setSelfAssignMode] = useState<boolean>(false);
   const [selectedFormForAssign, setSelectedFormForAssign] = useState<any>(null);
   const [publicSearch, setPublicSearch] = useState<string>('');
 
@@ -55,6 +57,13 @@ const FormsPanel = ({ conversationId, onClose }: any): JSX.Element => {
 
   const handleAssignForm = (form) => {
     setSelectedFormForAssign(form);
+    setSelfAssignMode(false);
+    setShowAssigner(true);
+  };
+
+  const handleSelfAssignForm = (form) => {
+    setSelectedFormForAssign(form);
+    setSelfAssignMode(true);
     setShowAssigner(true);
   };
 
@@ -84,7 +93,15 @@ const FormsPanel = ({ conversationId, onClose }: any): JSX.Element => {
   const handleAssigned = () => {
     setShowAssigner(false);
     setSelectedFormForAssign(null);
+    setSelfAssignMode(false);
     setActiveTab("assignments");
+  };
+
+  const handleSelfAssigned = () => {
+    setShowAssigner(false);
+    setSelectedFormForAssign(null);
+    setSelfAssignMode(false);
+    setActiveTab("my-forms");
   };
 
   // ─── Sub-views ───
@@ -107,11 +124,13 @@ const FormsPanel = ({ conversationId, onClose }: any): JSX.Element => {
       <FormAssigner
         form={selectedFormForAssign}
         conversationId={conversationId}
+        selfAssign={selfAssignMode}
         onClose={() => {
           setShowAssigner(false);
           setSelectedFormForAssign(null);
+          setSelfAssignMode(false);
         }}
-        onAssigned={handleAssigned}
+        onAssigned={selfAssignMode ? handleSelfAssigned : handleAssigned}
       />
     );
   }
@@ -203,6 +222,7 @@ const FormsPanel = ({ conversationId, onClose }: any): JSX.Element => {
                 key={form._id}
                 form={form}
                 onAssign={() => handleAssignForm(form)}
+                onSelfAssign={() => handleSelfAssignForm(form)}
                 onEdit={() => handleEditForm(form)}
                 onDelete={() => handleDeleteForm(form._id)}
                 isDeleting={isArchiving}
@@ -247,6 +267,7 @@ const FormsPanel = ({ conversationId, onClose }: any): JSX.Element => {
 const FormListItem = ({
   form,
   onAssign,
+  onSelfAssign,
   onEdit,
   onDelete,
   isDeleting,
@@ -274,6 +295,16 @@ const FormListItem = ({
       </div>
     </div>
     <div className="flex items-center gap-2 ml-3">
+      {onSelfAssign && (
+        <Button
+          size="sm"
+          variant="outline"
+          className="border-blue-500 bg-blue-600/20 text-blue-200 hover:bg-blue-600/40 gap-1"
+          onClick={onSelfAssign}
+        >
+          <UserPlus className="h-3.5 w-3.5" /> Assign to me
+        </Button>
+      )}
       {onEdit && (
         <Button
           size="sm"
