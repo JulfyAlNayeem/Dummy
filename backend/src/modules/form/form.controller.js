@@ -28,6 +28,25 @@ const validateFormFields = (fields) => {
   return null;
 };
 
+const normalizeAdditionalFields = (fields) => {
+  if (fields === undefined) return { fields: [] };
+  if (!Array.isArray(fields)) {
+    return { error: "Additional questions must be an array." };
+  }
+  if (fields.length === 0) return { fields: [] };
+
+  const validationError = validateFormFields(fields);
+  if (validationError) return { error: validationError };
+
+  return {
+    fields: fields.map((field, index) => ({
+      label: field.label.trim(),
+      type: field.type,
+      order: index,
+    })),
+  };
+};
+
 const startOfUtcDay = (date) => {
   const day = new Date(date);
   day.setUTCHours(0, 0, 0, 0);
@@ -306,7 +325,14 @@ export const archiveForm = async (req, res) => {
  */
 export const assignForm = async (req, res) => {
   try {
-    const { formId, conversationId, assignees, frequency, startDate } = req.body;
+    const {
+      formId,
+      conversationId,
+      assignees,
+      frequency,
+      startDate,
+      additionalFields,
+    } = req.body;
     const userId = req.user._id;
 
     if (!formId || !conversationId || !assignees?.length || !frequency) {
@@ -325,6 +351,19 @@ export const assignForm = async (req, res) => {
       form.creator.toString() !== userId.toString()
     ) {
       return res.status(403).json({ message: "Cannot assign a private form you don't own." });
+    }
+
+    const normalizedFields = normalizeAdditionalFields(additionalFields);
+    if (normalizedFields.error) {
+      return res.status(400).json({ message: normalizedFields.error });
+    }
+    if (
+      normalizedFields.fields.length > 0 &&
+      form.visibility !== "public"
+    ) {
+      return res.status(400).json({
+        message: "Additional assignment questions can only be added to public forms.",
+      });
     }
 
     // Validate conversation & participation
@@ -346,6 +385,7 @@ export const assignForm = async (req, res) => {
       assignees,
       frequency,
       startDate: startDate || new Date(),
+      additionalFields: normalizedFields.fields,
     });
 
     const populated = await FormAssignment.findById(assignment._id)
@@ -358,6 +398,67 @@ export const assignForm = async (req, res) => {
   } catch (error) {
     console.error("Error assigning form:", error);
     res.status(500).json({ message: "Failed to assign form." });
+  }
+};
+
+/**
+ * Assign a form to the current user as a recurring personal task.
+ */
+export const selfAssignForm = async (req, res) => {
+  try {
+    const { formId, frequency, startDate, additionalFields } = req.body;
+    const userId = req.user._id;
+
+    if (!formId || !frequency) {
+      return res.status(400).json({
+        message: "formId and frequency are required.",
+      });
+    }
+
+    const form = await Form.findById(formId);
+    if (!form || form.isArchived) {
+      return res.status(404).json({ message: "Form not found." });
+    }
+    if (
+      form.visibility === "private" &&
+      form.creator.toString() !== userId.toString()
+    ) {
+      return res.status(403).json({ message: "Cannot assign a private form you don't own." });
+    }
+
+    const normalizedFields = normalizeAdditionalFields(additionalFields);
+    if (normalizedFields.error) {
+      return res.status(400).json({ message: normalizedFields.error });
+    }
+    if (
+      normalizedFields.fields.length > 0 &&
+      form.visibility !== "public"
+    ) {
+      return res.status(400).json({
+        message: "Additional assignment questions can only be added to public forms.",
+      });
+    }
+
+    const assignment = await FormAssignment.create({
+      form: formId,
+      assigner: userId,
+      assignees: [userId],
+      frequency,
+      startDate: startDate || new Date(),
+      additionalFields: normalizedFields.fields,
+      isSelfAssigned: true,
+    });
+
+    const populated = await FormAssignment.findById(assignment._id)
+      .populate("form", "name fields visibility")
+      .populate("assigner", "name")
+      .populate("assignees", "name")
+      .lean();
+
+    res.status(201).json({ assignment: populated });
+  } catch (error) {
+    console.error("Error self-assigning form:", error);
+    res.status(500).json({ message: "Failed to assign form to yourself." });
   }
 };
 
@@ -382,6 +483,7 @@ export const getAssignmentsByConversation = async (req, res) => {
 
     const assignments = await FormAssignment.find({
       conversation: conversationId,
+      $or: [{ assigner: userId }, { assignees: userId }],
     })
       .populate("form", "name fields visibility")
       .populate("assigner", "name")
@@ -510,7 +612,10 @@ export const submitForm = async (req, res) => {
       return res.status(400).json({ message: "dueDate must be a valid date." });
     }
 
-    const formFields = getFieldsForDueDate(assignment.form, submissionDueDate);
+    const formFields = [
+      ...getFieldsForDueDate(assignment.form, submissionDueDate),
+      ...(assignment.additionalFields || []),
+    ];
     for (const field of formFields) {
       const answer = answers.find(
         (a) => a.fieldId === field._id.toString()
@@ -529,6 +634,7 @@ export const submitForm = async (req, res) => {
     }
 
     const autoApproved =
+      !assignment.isSelfAssigned &&
       formFields.length > 0 &&
       formFields.every((field) => {
         const answer = answers.find(

@@ -113,7 +113,7 @@ const SubmissionDetail = ({ submissionId, assignment, onBack, onClose }: any): J
         type: field.type,
         order: field.order,
       }))
-    : form?.fields || [];
+    : [...(form?.fields || []), ...(assignment.additionalFields || [])];
 
   // Local review state
   const [reviews, setReviews] = useState({});

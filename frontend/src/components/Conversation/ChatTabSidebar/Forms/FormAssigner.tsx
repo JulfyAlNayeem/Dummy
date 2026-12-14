@@ -5,10 +5,15 @@ import {
   Users,
   Check,
   RefreshCw,
+  Plus,
+  Trash2,
+  ToggleLeft,
+  Type,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   Select,
@@ -17,7 +22,10 @@ import {
   SelectContent,
   SelectItem,
 } from "@/components/ui/select";
-import { useAssignFormMutation } from "@/redux/api/formApi";
+import {
+  useAssignFormMutation,
+  useSelfAssignFormMutation,
+} from "@/redux/api/formApi";
 import { useFetchConversationByIdQuery } from "@/redux/api/conversationApi";
 import { useUserAuth } from "@/context-reducer/UserAuthContext";
 import toast from "react-hot-toast";
@@ -33,17 +41,26 @@ const FREQUENCIES = [
  * Form Assignment screen.
  * Select assignees (conversation participants) and frequency.
  */
-const FormAssigner = ({ form, conversationId, onClose, onAssigned }: any): JSX.Element => {
+const FormAssigner = ({
+  form,
+  conversationId,
+  onClose,
+  onAssigned,
+  selfAssign = false,
+}: any): JSX.Element => {
   const { user }: any = useUserAuth();
   const [frequency, setFrequency] = useState<string>('daily');
   const [selectedAssignees, setSelectedAssignees] = useState<any[]>([]);
+  const [additionalFields, setAdditionalFields] = useState<any[]>([]);
 
   const [assignForm, { isLoading }]: any = useAssignFormMutation();
+  const [selfAssignForm, { isLoading: isSelfAssigning }]: any =
+    useSelfAssignFormMutation();
 
   // Fetch conversation to get participants
   const { data: conversationData, isLoading: isLoadingConversation }: any = useFetchConversationByIdQuery(
     { chatId: conversationId, userId: user?._id },
-    { skip: !conversationId || conversationId === 'new' || !user?._id }
+    { skip: selfAssign || !conversationId || conversationId === 'new' || !user?._id }
   );
 
   // Extract participants from conversation data - handle multiple structures
@@ -92,18 +109,36 @@ const FormAssigner = ({ form, conversationId, onClose, onAssigned }: any): JSX.E
   console.log("FormAssigner - availableAssignees:", availableAssignees);
 
   const handleAssign = async () => {
-    if (selectedAssignees.length === 0) {
+    if (!selfAssign && selectedAssignees.length === 0) {
       return toast.error("Select at least one assignee.");
     }
 
+    if (additionalFields.some((field) => !field.label.trim())) {
+      return toast.error("All additional questions must have text.");
+    }
+
     try {
-      await assignForm({
+      const payload = {
         formId: form._id,
-        conversationId,
-        assignees: selectedAssignees,
         frequency,
-      }).unwrap();
-      toast.success("Form assigned!");
+        additionalFields: additionalFields.map(({ label, type }, order) => ({
+          label: label.trim(),
+          type,
+          order,
+        })),
+      };
+
+      if (selfAssign) {
+        await selfAssignForm(payload).unwrap();
+        toast.success("Form assigned to you!");
+      } else {
+        await assignForm({
+          ...payload,
+          conversationId,
+          assignees: selectedAssignees,
+        }).unwrap();
+        toast.success("Form assigned!");
+      }
       onAssigned?.();
     } catch (err) {
       console.error(err);
@@ -124,7 +159,7 @@ const FormAssigner = ({ form, conversationId, onClose, onAssigned }: any): JSX.E
           <ArrowLeft className="h-5 w-5 text-gray-100" />
         </Button>
         <h2 className="text-lg font-semibold text-gray-100 flex-1">
-          Assign Form
+          {selfAssign ? "Assign Form to Yourself" : "Assign Form"}
         </h2>
       </div>
 
@@ -134,7 +169,7 @@ const FormAssigner = ({ form, conversationId, onClose, onAssigned }: any): JSX.E
         <div className="bg-gray-800/60 rounded-lg p-4 border border-gray-700/50">
           <h3 className="text-gray-100 font-medium">{form.name}</h3>
           <p className="text-gray-400 text-sm mt-1">
-            {form.fields?.length || 0} question{(form.fields?.length || 0) !== 1 ? "s" : ""}
+            {(form.fields?.length || 0) + additionalFields.length} question{(form.fields?.length || 0) + additionalFields.length !== 1 ? "s" : ""}
           </p>
         </div>
 
@@ -161,7 +196,97 @@ const FormAssigner = ({ form, conversationId, onClose, onAssigned }: any): JSX.E
           </Select>
         </div>
 
+        {form.visibility === "public" && (
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <div>
+                <Label className="text-gray-300 text-sm">
+                  Add assignment-only questions
+                </Label>
+                <p className="mt-1 text-xs text-gray-500">
+                  These questions are added only to this assignment; the public form stays unchanged.
+                </p>
+              </div>
+              <Button
+                size="sm"
+                variant="outline"
+                className="gap-1 border-gray-600 text-gray-300"
+                onClick={() =>
+                  setAdditionalFields((fields) => [
+                    ...fields,
+                    { label: "", type: "yes_no" },
+                  ])
+                }
+              >
+                <Plus className="h-3.5 w-3.5" /> Add
+              </Button>
+            </div>
+            {additionalFields.map((field, index) => (
+              <div
+                key={index}
+                className="flex flex-col gap-2 rounded-lg border border-gray-700/50 bg-gray-800/50 p-3 sm:flex-row"
+              >
+                <Input
+                  value={field.label}
+                  onChange={(event) =>
+                    setAdditionalFields((fields) =>
+                      fields.map((item, itemIndex) =>
+                        itemIndex === index
+                          ? { ...item, label: event.target.value }
+                          : item
+                      )
+                    )
+                  }
+                  placeholder={`Additional question ${index + 1}`}
+                  maxLength={500}
+                  className="bg-gray-700 border-gray-600 text-gray-100"
+                />
+                <Select
+                  value={field.type}
+                  onValueChange={(type) =>
+                    setAdditionalFields((fields) =>
+                      fields.map((item, itemIndex) =>
+                        itemIndex === index ? { ...item, type } : item
+                      )
+                    )
+                  }
+                >
+                  <SelectTrigger className="w-full bg-gray-700 border-gray-600 text-gray-100 sm:w-40">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent className="bg-gray-800 border-gray-700">
+                    <SelectItem value="yes_no" className="text-gray-100">
+                      <span className="flex items-center gap-2">
+                        <ToggleLeft className="h-3.5 w-3.5" /> Yes / No
+                      </span>
+                    </SelectItem>
+                    <SelectItem value="text" className="text-gray-100">
+                      <span className="flex items-center gap-2">
+                        <Type className="h-3.5 w-3.5" /> Text
+                      </span>
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  className="text-red-400 hover:bg-red-500/10"
+                  onClick={() =>
+                    setAdditionalFields((fields) =>
+                      fields.filter((_, itemIndex) => itemIndex !== index)
+                    )
+                  }
+                  aria-label={`Remove additional question ${index + 1}`}
+                >
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              </div>
+            ))}
+          </div>
+        )}
+
         {/* Assignees */}
+        {!selfAssign && (
         <div className="space-y-3">
           <div className="flex items-center justify-between">
             <Label className="text-gray-300 text-sm flex items-center gap-2">
@@ -245,6 +370,7 @@ const FormAssigner = ({ form, conversationId, onClose, onAssigned }: any): JSX.E
             </div>
           )}
         </div>
+        )}
       </div>
 
       {/* Footer */}
@@ -260,9 +386,17 @@ const FormAssigner = ({ form, conversationId, onClose, onAssigned }: any): JSX.E
           className="bg-blue-600 hover:bg-blue-700 text-white"
           variant="default"
           onClick={handleAssign}
-          disabled={isLoading || selectedAssignees.length === 0}
+          disabled={
+            isLoading ||
+            isSelfAssigning ||
+            (!selfAssign && selectedAssignees.length === 0)
+          }
         >
-          {isLoading ? "Assigning..." : "Assign Form"}
+          {isLoading || isSelfAssigning
+            ? "Assigning..."
+            : selfAssign
+              ? "Assign to Me"
+              : "Assign Form"}
         </Button>
       </div>
     </div>

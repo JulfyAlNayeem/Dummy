@@ -55,6 +55,11 @@ export const formApi = createApi({
       invalidatesTags: ["FormAssignments"],
     }),
 
+    selfAssignForm: builder.mutation({
+      query: (body) => ({ url: "/assignments/self", method: "POST", body }),
+      invalidatesTags: ["FormAssignments"],
+    }),
+
     getMyAssignments: builder.query({
       query: () => "/assignments/my",
       providesTags: ["FormAssignments"],
@@ -143,6 +148,7 @@ export const {
   useArchiveFormMutation,
   // Assignments
   useAssignFormMutation,
+  useSelfAssignFormMutation,
   useGetMyAssignmentsQuery,
   useGetAssignmentsByConversationQuery,
   useDeactivateAssignmentMutation,

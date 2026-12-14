@@ -1,6 +1,24 @@
 import mongoose from "mongoose";
 const { Schema } = mongoose;
 
+const assignmentFieldSchema = new Schema({
+  label: {
+    type: String,
+    required: true,
+    trim: true,
+    maxlength: 500,
+  },
+  type: {
+    type: String,
+    enum: ["yes_no", "text"],
+    required: true,
+  },
+  order: {
+    type: Number,
+    required: true,
+  },
+});
+
 /**
  * Form Assignment Schema
  * Represents a recurring form task assigned to users within a conversation.
@@ -16,7 +34,7 @@ const formAssignmentSchema = new Schema(
     conversation: {
       type: Schema.Types.ObjectId,
       ref: "Conversation",
-      required: true,
+      default: null,
     },
     assigner: {
       type: Schema.Types.ObjectId,
@@ -34,6 +52,14 @@ const formAssignmentSchema = new Schema(
       type: String,
       enum: ["daily", "weekly", "bi-weekly", "monthly"],
       required: true,
+    },
+    additionalFields: {
+      type: [assignmentFieldSchema],
+      default: [],
+    },
+    isSelfAssigned: {
+      type: Boolean,
+      default: false,
     },
     startDate: {
       type: Date,

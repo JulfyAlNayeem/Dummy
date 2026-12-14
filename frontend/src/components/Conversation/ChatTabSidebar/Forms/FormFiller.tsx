@@ -18,7 +18,10 @@ import toast from "react-hot-toast";
  */
 const FormFiller = ({ assignment, onClose }: any): JSX.Element => {
   const form = assignment.form;
-  const fields: any[] = form?.fields || [];
+  const fields: any[] = [
+    ...(form?.fields || []),
+    ...(assignment.additionalFields || []),
+  ];
 
   // Today's date as ISO string (YYYY-MM-DD)
   const today = new Date().toISOString().split('T')[0];

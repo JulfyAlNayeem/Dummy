@@ -14,6 +14,7 @@ import {
   getMyAssignments,
   deactivateAssignment,
   deleteAssignment,
+  selfAssignForm,
   // Submissions
   submitForm,
   getSubmissions,
@@ -36,6 +37,7 @@ router.delete("/:formId", isLogin, archiveForm);
 
 // ─── Assignments ───
 router.post("/assignments", isLogin, assignForm);
+router.post("/assignments/self", isLogin, selfAssignForm);
 router.get("/assignments/my", isLogin, getMyAssignments);
 router.get("/assignments/conversation/:conversationId", isLogin, getAssignmentsByConversation);
 router.patch("/assignments/:assignmentId/deactivate", isLogin, deactivateAssignment);

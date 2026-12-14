@@ -16,6 +16,7 @@ import {
   Archive,
   ArrowLeft,
   Pencil,
+  UserPlus,
 } from "lucide-react";
 import {
   useGetMyAssignmentsQuery,
@@ -26,6 +27,9 @@ import {
 import FormFiller from "@/components/Conversation/ChatTabSidebar/Forms/FormFiller";
 import CalendarStatus from "@/components/Conversation/ChatTabSidebar/Forms/CalendarStatus";
 import FormCreator from "@/components/Conversation/ChatTabSidebar/Forms/FormCreator";
+import FormAssigner from "@/components/Conversation/ChatTabSidebar/Forms/FormAssigner";
+import SubmissionReviewer from "@/components/Conversation/ChatTabSidebar/Forms/SubmissionReviewer";
+import { useUserAuth } from "@/context-reducer/UserAuthContext";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import DashboardLayout from "@/components/admin/DashboardLayout";
@@ -43,14 +47,16 @@ const FREQUENCY_LABELS: Record<string, string> = {
   monthly: "Monthly",
 };
 
-type ViewState = "list" | "create";
+type ViewState = "list" | "create" | "selfAssign";
 
 export default function FormsPage(): JSX.Element {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+  const { user }: any = useUserAuth();
   const [view, setView] = useState<ViewState>("list");
   const [selectedAssignment, setSelectedAssignment] = useState<any>(null);
   const [formToEdit, setFormToEdit] = useState<any>(null);
+  const [formToSelfAssign, setFormToSelfAssign] = useState<any>(null);
   const [activeTab, setActiveTab] = useState<string>("assigned");
   const [publicSearch, setPublicSearch] = useState<string>("");
 
@@ -82,6 +88,19 @@ export default function FormsPage(): JSX.Element {
     setSearchParams(nextParams);
   };
 
+  const handleOpenAssignmentView = (assignment: any, assignmentView: string) => {
+    setSelectedAssignment(assignment);
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.set("formAssignment", assignment._id);
+    nextParams.set("formView", assignmentView);
+    setSearchParams(nextParams);
+  };
+
+  const handleSelfAssign = (form: any) => {
+    setFormToSelfAssign(form);
+    setView("selfAssign");
+  };
+
   const closeAssignmentModal = () => {
     const nextParams = new URLSearchParams(searchParams);
     nextParams.delete("formAssignment");
@@ -94,6 +113,7 @@ export default function FormsPage(): JSX.Element {
     setView("list");
     setSelectedAssignment(null);
     setFormToEdit(null);
+    setFormToSelfAssign(null);
   };
 
   const handleArchive = async (formId: string) => {
@@ -130,6 +150,19 @@ export default function FormsPage(): JSX.Element {
     );
   }
 
+  if (view === "selfAssign" && formToSelfAssign) {
+    return (
+      <div className="min-h-screen bg-gradient-to-b from-gray-900 to-gray-800 text-white p-6">
+        <FormAssigner
+          form={formToSelfAssign}
+          selfAssign
+          onClose={handleBack}
+          onAssigned={handleBack}
+        />
+      </div>
+    );
+  }
+
   // ─── Main List View ───
   const modalAssignment =
     assignments.find(
@@ -141,7 +174,8 @@ export default function FormsPage(): JSX.Element {
       : null);
   const modalView = searchParams.get("formView");
   const isAssignmentModalOpen =
-    ["calendar", "fill"].includes(modalView || "") && Boolean(modalAssignment);
+    ["calendar", "fill", "review"].includes(modalView || "") &&
+    Boolean(modalAssignment);
 
   return (
     <>
@@ -221,6 +255,11 @@ export default function FormsPage(): JSX.Element {
                   assignment={assignment}
                   onFill={() => handleFillForm(assignment)}
                   onCalendar={() => handleCalendar(assignment)}
+                  onReview={() => handleOpenAssignmentView(assignment, "review")}
+                  canReview={
+                    (assignment.assigner?._id || assignment.assigner)?.toString() ===
+                    user?._id?.toString()
+                  }
                 />
               ))
             )}
@@ -250,6 +289,7 @@ export default function FormsPage(): JSX.Element {
                   form={form}
                   onEdit={() => handleEdit(form)}
                   onArchive={() => handleArchive(form._id)}
+                  onSelfAssign={() => handleSelfAssign(form)}
                 />
               ))
             )}
@@ -275,7 +315,12 @@ export default function FormsPage(): JSX.Element {
               </div>
             ) : (
               publicForms.map((form: any) => (
-                <FormRow key={form._id} form={form} showCreator />
+                <FormRow
+                  key={form._id}
+                  form={form}
+                  showCreator
+                  onSelfAssign={() => handleSelfAssign(form)}
+                />
               ))
             )}
           </TabsContent>
@@ -290,13 +335,23 @@ export default function FormsPage(): JSX.Element {
     >
       <DialogContent className="flex h-[85vh] min-h-0 w-[calc(100vw-2rem)] max-w-4xl flex-col overflow-hidden border-gray-700 bg-gray-900 p-0 text-gray-100">
         <DialogTitle className="sr-only">
-          {modalView === "calendar" ? "Assignment calendar" : "Fill form"}
+          {modalView === "calendar"
+            ? "Assignment calendar"
+            : modalView === "review"
+              ? "Review submissions"
+              : "Fill form"}
         </DialogTitle>
         {modalAssignment && modalView === "calendar" && (
           <CalendarStatus assignment={modalAssignment} onClose={closeAssignmentModal} />
         )}
         {modalAssignment && modalView === "fill" && modalAssignment.isActive !== false && (
           <FormFiller assignment={modalAssignment} onClose={closeAssignmentModal} />
+        )}
+        {modalAssignment && modalView === "review" && (
+          <SubmissionReviewer
+            assignment={modalAssignment}
+            onClose={closeAssignmentModal}
+          />
         )}
       </DialogContent>
     </Dialog>
@@ -306,7 +361,13 @@ export default function FormsPage(): JSX.Element {
 
 // ─── Assignment Row ───
 
-function AssignmentRow({ assignment, onFill, onCalendar }: any): JSX.Element {
+function AssignmentRow({
+  assignment,
+  onFill,
+  onCalendar,
+  onReview,
+  canReview,
+}: any): JSX.Element {
   const form = assignment.form;
   return (
     <div className="bg-gray-800/60 border border-gray-700/50 rounded-lg p-4 flex items-center justify-between gap-4">
@@ -328,15 +389,25 @@ function AssignmentRow({ assignment, onFill, onCalendar }: any): JSX.Element {
         </div>
         <div className="flex items-center gap-2 text-xs text-gray-400">
           <Users className="h-3 w-3" />
-          <span>by {assignment.assignedBy?.name || "Unknown"}</span>
-          {form?.fields?.length > 0 && (
+          <span>by {assignment.assigner?.name || assignment.assignedBy?.name || "Unknown"}</span>
+          {(form?.fields?.length || assignment.additionalFields?.length) > 0 && (
             <span>
-              • {form.fields.length} question{form.fields.length !== 1 ? "s" : ""}
+              • {(form?.fields?.length || 0) + (assignment.additionalFields?.length || 0)} question{(form?.fields?.length || 0) + (assignment.additionalFields?.length || 0) !== 1 ? "s" : ""}
             </span>
           )}
         </div>
       </div>
       <div className="flex gap-2 flex-shrink-0">
+        {canReview && (
+          <Button
+            size="sm"
+            variant="outline"
+            className="border-green-600 text-green-300 hover:bg-green-700 gap-1 text-xs"
+            onClick={onReview}
+          >
+            <FileText className="h-3.5 w-3.5" /> Review
+          </Button>
+        )}
         <Button
           size="sm"
           variant="outline"
@@ -361,7 +432,13 @@ function AssignmentRow({ assignment, onFill, onCalendar }: any): JSX.Element {
 
 // ─── Form Row ───
 
-function FormRow({ form, onEdit, onArchive, showCreator = false }: any): JSX.Element {
+function FormRow({
+  form,
+  onEdit,
+  onArchive,
+  onSelfAssign,
+  showCreator = false,
+}: any): JSX.Element {
   return (
     <div className="bg-gray-800/60 border border-gray-700/50 rounded-lg p-4 flex items-center justify-between gap-4">
       <div className="flex-1 min-w-0">
@@ -380,8 +457,18 @@ function FormRow({ form, onEdit, onArchive, showCreator = false }: any): JSX.Ele
           )}
         </div>
       </div>
-      {(onEdit || onArchive) && (
+      {(onEdit || onArchive || onSelfAssign) && (
         <div className="flex items-center gap-2 flex-shrink-0">
+          {onSelfAssign && (
+            <Button
+              size="sm"
+              variant="outline"
+              className="border-blue-500 text-blue-300 hover:bg-blue-500/10 text-xs gap-1"
+              onClick={onSelfAssign}
+            >
+              <UserPlus className="h-3.5 w-3.5" /> Assign to me
+            </Button>
+          )}
           {onEdit && (
             <Button
               size="sm"
