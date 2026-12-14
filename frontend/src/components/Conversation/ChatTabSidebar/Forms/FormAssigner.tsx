@@ -129,7 +129,7 @@ const FormAssigner = ({
       };
 
       if (selfAssign) {
-        await selfAssignForm(payload).unwrap();
+        await selfAssignForm({ ...payload, conversationId }).unwrap();
         toast.success("Form assigned to you!");
       } else {
         await assignForm({

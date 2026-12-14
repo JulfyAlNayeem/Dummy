@@ -39,7 +39,4 @@ export const APP_ROUTES = {
 
   // Developer Routes
   DEVELOPER_REPORTS : "/developer/reports",
-
-  // Forms
-  FORMS_PAGE: "/forms",
 };

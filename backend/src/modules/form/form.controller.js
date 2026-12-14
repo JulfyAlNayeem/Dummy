@@ -406,13 +406,30 @@ export const assignForm = async (req, res) => {
  */
 export const selfAssignForm = async (req, res) => {
   try {
-    const { formId, frequency, startDate, additionalFields } = req.body;
+    const {
+      formId,
+      conversationId,
+      frequency,
+      startDate,
+      additionalFields,
+    } = req.body;
     const userId = req.user._id;
 
-    if (!formId || !frequency) {
+    if (!formId || !conversationId || !frequency) {
       return res.status(400).json({
-        message: "formId and frequency are required.",
+        message: "formId, conversationId, and frequency are required.",
       });
+    }
+
+    const conversation = await Conversation.findById(conversationId);
+    if (!conversation) {
+      return res.status(404).json({ message: "Conversation not found." });
+    }
+    const isParticipant = conversation.participants.some(
+      (participantId) => participantId.toString() === userId.toString()
+    );
+    if (!isParticipant) {
+      return res.status(403).json({ message: "You are not a participant." });
     }
 
     const form = await Form.findById(formId);
@@ -441,6 +458,7 @@ export const selfAssignForm = async (req, res) => {
 
     const assignment = await FormAssignment.create({
       form: formId,
+      conversation: conversationId,
       assigner: userId,
       assignees: [userId],
       frequency,

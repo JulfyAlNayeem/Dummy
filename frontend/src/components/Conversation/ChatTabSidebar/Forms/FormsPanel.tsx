@@ -101,7 +101,7 @@ const FormsPanel = ({ conversationId, onClose }: any): JSX.Element => {
     setShowAssigner(false);
     setSelectedFormForAssign(null);
     setSelfAssignMode(false);
-    setActiveTab("my-forms");
+    setActiveTab("assignments");
   };
 
   // ─── Sub-views ───
@@ -252,6 +252,7 @@ const FormsPanel = ({ conversationId, onClose }: any): JSX.Element => {
                 key={form._id}
                 form={form}
                 onAssign={() => handleAssignForm(form)}
+                onSelfAssign={() => handleSelfAssignForm(form)}
                 showCreator
               />
             ))
