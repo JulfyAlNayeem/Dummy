@@ -10,18 +10,27 @@ import {
   Archive,
   Pencil,
   UserPlus,
+  MoreVertical,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
   useGetMyFormsQuery,
+  useGetMyAssignmentsQuery,
   useSearchPublicFormsQuery,
   useGetAssignmentsByConversationQuery,
   useArchiveFormMutation,
 } from "@/redux/api/formApi";
 import toast from "react-hot-toast";
+import { useSearchParams } from "react-router-dom";
 
 import FormCreator from "./FormCreator";
 import FormAssigner from "./FormAssigner";
@@ -32,12 +41,13 @@ import AssignmentCard from "./AssignmentCard";
  * Tabs: Assignments (for this conversation), My Forms, Public Forms
  */
 const FormsPanel = ({ conversationId, onClose }: any): JSX.Element => {
-  const [activeTab, setActiveTab] = useState<string>('assignments');
-  const [showCreator, setShowCreator] = useState<boolean>(false);
-  const [formToEdit, setFormToEdit] = useState<any>(null);
-  const [showAssigner, setShowAssigner] = useState<boolean>(false);
-  const [selfAssignMode, setSelfAssignMode] = useState<boolean>(false);
-  const [selectedFormForAssign, setSelectedFormForAssign] = useState<any>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedTab = searchParams.get("formsTab");
+  const activeTab = ["assignments", "my-forms", "public"].includes(requestedTab)
+    ? requestedTab
+    : "assignments";
+  const formsView = searchParams.get("formsView");
+  const selectedFormId = searchParams.get("formId");
   const [publicSearch, setPublicSearch] = useState<string>('');
 
   // Queries
@@ -49,32 +59,47 @@ const FormsPanel = ({ conversationId, onClose }: any): JSX.Element => {
     useGetAssignmentsByConversationQuery(conversationId, {
       skip: !conversationId || conversationId === 'new',
     });
+  const { data: myAssignmentsData, isLoading: loadingMyAssignments }: any =
+    useGetMyAssignmentsQuery();
   const [archiveForm, { isLoading: isArchiving }]: any = useArchiveFormMutation();
 
   const myForms = myFormsData?.forms || [];
   const publicForms = publicFormsData?.forms || [];
   const assignments = assignmentsData?.assignments || [];
+  const myAssignments = myAssignmentsData?.assignments || [];
+  const allForms = [...myForms, ...publicForms];
+  const selectedForm = allForms.find((form) => form._id === selectedFormId);
+  const isFormAssignedToCurrentUser = (form: any) =>
+    myAssignments.some(
+      (assignment) =>
+        assignment.isActive !== false &&
+        (assignment.form?._id || assignment.form)?.toString() ===
+          form._id?.toString()
+    );
 
-  const handleAssignForm = (form) => {
-    setSelectedFormForAssign(form);
-    setSelfAssignMode(false);
-    setShowAssigner(true);
+  const updateFormsUrl = (updates: Record<string, string | null>) => {
+    const nextParams = new URLSearchParams(searchParams);
+    Object.entries(updates).forEach(([key, value]) => {
+      if (value) nextParams.set(key, value);
+      else nextParams.delete(key);
+    });
+    setSearchParams(nextParams);
   };
 
-  const handleSelfAssignForm = (form) => {
-    setSelectedFormForAssign(form);
-    setSelfAssignMode(true);
-    setShowAssigner(true);
+  const handleTabChange = (tab: string) => {
+    updateFormsUrl({ formsTab: tab });
   };
 
-  const handleFormCreated = () => {
-    setShowCreator(false);
-    setFormToEdit(null);
+  const openFormsView = (view: string, form?: any) => {
+    updateFormsUrl({
+      formsTab: view === "assign" || view === "self-assign" ? "my-forms" : activeTab,
+      formsView: view,
+      formId: form?._id || null,
+    });
   };
 
-  const handleEditForm = (form) => {
-    setFormToEdit(form);
-    setShowCreator(true);
+  const closeFormsView = (tab = activeTab) => {
+    updateFormsUrl({ formsTab: tab, formsView: null, formId: null });
   };
 
   const handleDeleteForm = async (formId) => {
@@ -90,47 +115,30 @@ const FormsPanel = ({ conversationId, onClose }: any): JSX.Element => {
     }
   };
 
-  const handleAssigned = () => {
-    setShowAssigner(false);
-    setSelectedFormForAssign(null);
-    setSelfAssignMode(false);
-    setActiveTab("assignments");
-  };
-
-  const handleSelfAssigned = () => {
-    setShowAssigner(false);
-    setSelectedFormForAssign(null);
-    setSelfAssignMode(false);
-    setActiveTab("assignments");
-  };
-
   // ─── Sub-views ───
 
-  if (showCreator) {
+  if (formsView === "create" || formsView === "edit") {
     return (
       <FormCreator
-        form={formToEdit}
+        form={formsView === "edit" ? selectedForm : null}
         onClose={() => {
-          setShowCreator(false);
-          setFormToEdit(null);
+          closeFormsView();
         }}
-        onCreated={handleFormCreated}
+        onCreated={() => closeFormsView("my-forms")}
       />
     );
   }
 
-  if (showAssigner && selectedFormForAssign) {
+  if ((formsView === "assign" || formsView === "self-assign") && selectedForm) {
     return (
       <FormAssigner
-        form={selectedFormForAssign}
+        form={selectedForm}
         conversationId={conversationId}
-        selfAssign={selfAssignMode}
+        selfAssign={formsView === "self-assign"}
         onClose={() => {
-          setShowAssigner(false);
-          setSelectedFormForAssign(null);
-          setSelfAssignMode(false);
+          closeFormsView();
         }}
-        onAssigned={selfAssignMode ? handleSelfAssigned : handleAssigned}
+        onAssigned={() => closeFormsView("assignments")}
       />
     );
   }
@@ -153,14 +161,14 @@ const FormsPanel = ({ conversationId, onClose }: any): JSX.Element => {
         <Button
           size="sm"
           className="bg-blue-600 hover:bg-blue-700 text-white gap-1"
-          onClick={() => setShowCreator(true)}
+          onClick={() => openFormsView("create")}
         >
           <Plus className="h-4 w-4" /> New Form
         </Button>
       </div>
 
       {/* Tabs */}
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col overflow-hidden">
+      <Tabs value={activeTab} onValueChange={handleTabChange} className="flex-1 flex flex-col overflow-hidden">
         <TabsList className="w-full justify-start bg-gray-800/50 border-b border-gray-700 rounded-none px-4">
           <TabsTrigger value="assignments" className="data-[state=active]:bg-gray-700 text-gray-300 data-[state=active]:text-white">
             Assignments
@@ -211,7 +219,7 @@ const FormsPanel = ({ conversationId, onClose }: any): JSX.Element => {
                 size="sm"
                 variant="outline"
                 className="mt-3 border-gray-600 text-gray-600 hover:bg-gray-700"
-                onClick={() => setShowCreator(true)}
+                onClick={() => openFormsView("create")}
               >
                 <Plus className="h-4 w-4 mr-1" /> Create your first form
               </Button>
@@ -221,11 +229,13 @@ const FormsPanel = ({ conversationId, onClose }: any): JSX.Element => {
               <FormListItem
                 key={form._id}
                 form={form}
-                onAssign={() => handleAssignForm(form)}
-                onSelfAssign={() => handleSelfAssignForm(form)}
-                onEdit={() => handleEditForm(form)}
+                onAssign={() => openFormsView("assign", form)}
+                onSelfAssign={() => openFormsView("self-assign", form)}
+                onEdit={() => openFormsView("edit", form)}
                 onDelete={() => handleDeleteForm(form._id)}
                 isDeleting={isArchiving}
+                isSelfAssigned={isFormAssignedToCurrentUser(form)}
+                isCheckingAssignments={loadingMyAssignments}
               />
             ))
           )}
@@ -251,9 +261,11 @@ const FormsPanel = ({ conversationId, onClose }: any): JSX.Element => {
               <FormListItem
                 key={form._id}
                 form={form}
-                onAssign={() => handleAssignForm(form)}
-                onSelfAssign={() => handleSelfAssignForm(form)}
+                onAssign={() => openFormsView("assign", form)}
+                onSelfAssign={() => openFormsView("self-assign", form)}
                 showCreator
+                isSelfAssigned={isFormAssignedToCurrentUser(form)}
+                isCheckingAssignments={loadingMyAssignments}
               />
             ))
           )}
@@ -272,8 +284,40 @@ const FormListItem = ({
   onEdit,
   onDelete,
   isDeleting,
+  isSelfAssigned,
+  isCheckingAssignments,
   showCreator = false,
-}: any): JSX.Element => (
+}: any): JSX.Element => {
+  const actions = [
+    onSelfAssign && {
+      label: isCheckingAssignments
+        ? "Checking..."
+        : isSelfAssigned
+          ? "Assigned to me"
+          : "Assign to me",
+      icon: <UserPlus className="h-4 w-4" />,
+      onClick: onSelfAssign,
+      disabled: isCheckingAssignments || isSelfAssigned,
+    },
+    onEdit && {
+      label: "Edit",
+      icon: <Pencil className="h-4 w-4" />,
+      onClick: onEdit,
+    },
+    onDelete && {
+      label: "Delete",
+      icon: <Archive className="h-4 w-4" />,
+      onClick: onDelete,
+      disabled: isDeleting,
+    },
+    onAssign && {
+      label: "Assign",
+      icon: <UserPlus className="h-4 w-4" />,
+      onClick: onAssign,
+    },
+  ].filter(Boolean);
+
+  return (
   <div className="flex items-center justify-between bg-gray-800/60 rounded-lg px-4 py-3 hover:bg-gray-800 transition-colors">
     <div className="flex-1 min-w-0">
       <div className="flex items-center gap-2">
@@ -295,15 +339,21 @@ const FormListItem = ({
         )}
       </div>
     </div>
-    <div className="flex items-center gap-2 ml-3">
+    <div className="hidden sm:flex items-center gap-2 ml-3">
       {onSelfAssign && (
         <Button
           size="sm"
           variant="outline"
           className="border-blue-500 bg-blue-600/20 text-blue-200 hover:bg-blue-600/40 gap-1"
           onClick={onSelfAssign}
+          disabled={isCheckingAssignments || isSelfAssigned}
         >
-          <UserPlus className="h-3.5 w-3.5" /> Assign to me
+          <UserPlus className="h-3.5 w-3.5" />
+          {isCheckingAssignments
+            ? "Checking..."
+            : isSelfAssigned
+              ? "Assigned to me"
+              : "Assign to me"}
         </Button>
       )}
       {onEdit && (
@@ -336,7 +386,35 @@ const FormListItem = ({
         Assign
       </Button>
     </div>
+    <div className="ml-2 sm:hidden">
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            size="icon"
+            variant="ghost"
+            className="h-9 w-9 text-gray-300 hover:bg-gray-700"
+            aria-label={`Actions for ${form.name}`}
+          >
+            <MoreVertical className="h-4 w-4" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="bg-gray-800 border-gray-700 text-gray-100">
+          {actions.map((action) => (
+            <DropdownMenuItem
+              key={action.label}
+              disabled={action.disabled}
+              onSelect={action.onClick}
+              className="focus:bg-gray-700 focus:text-white"
+            >
+              {action.icon}
+              {action.label}
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
   </div>
-);
+  );
+};
 
 export default FormsPanel;

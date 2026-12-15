@@ -19,6 +19,7 @@ import {
 import {
   useDeactivateAssignmentMutation,
   useDeleteAssignmentMutation,
+  useGetSubmissionsQuery,
 } from "@/redux/api/formApi";
 import { useUserAuth } from "@/context-reducer/UserAuthContext";
 import { useSearchParams } from "react-router-dom";
@@ -65,6 +66,20 @@ const AssignmentCard = ({ assignment, conversationId }: any): JSX.Element => {
   );
 
   const form = assignment.form;
+  const today = new Date().toISOString().slice(0, 10);
+  const { data: todaySubmissionsData, isLoading: isCheckingToday } =
+    useGetSubmissionsQuery(
+      {
+        assignmentId: assignment._id,
+        startDate: `${today}T00:00:00.000Z`,
+        endDate: `${today}T23:59:59.999Z`,
+      },
+      { skip: !isAssignee || assignment.isActive === false }
+    );
+  const isFilledToday = (todaySubmissionsData?.submissions || []).some(
+    (submission: any) =>
+      new Date(submission.dueDate).toISOString().slice(0, 10) === today
+  );
 
   const handleDeactivate = async (): Promise<void> => {
     if (!assignment.isActive) return;
@@ -208,8 +223,19 @@ const AssignmentCard = ({ assignment, conversationId }: any): JSX.Element => {
                 size="sm"
                 className="bg-blue-600 hover:bg-blue-700 text-white text-xs gap-1"
                 onClick={() => openAssignmentView("fill")}
+                disabled={isCheckingToday || isFilledToday}
+                aria-label={
+                  isFilledToday
+                    ? "This form is already filled today"
+                    : "Fill this form"
+                }
               >
-                <FileText className="h-3.5 w-3.5" /> Fill Form
+                <FileText className="h-3.5 w-3.5" />
+                {isCheckingToday
+                  ? "Checking..."
+                  : isFilledToday
+                    ? "Filled"
+                    : "Fill Form"}
               </Button>
             )}
 
