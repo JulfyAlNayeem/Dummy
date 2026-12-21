@@ -1,8 +1,10 @@
 import { useState, useMemo, JSX } from "react";
 import { ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { useGetCalendarStatusQuery } from "@/redux/api/formApi";
+import {
+  useGetCalendarStatusQuery,
+  useGetSubmissionsQuery,
+} from "@/redux/api/formApi";
 import { useUserAuth } from "@/context-reducer/UserAuthContext";
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -56,8 +58,40 @@ const CalendarStatus = ({ assignment, onClose }: any): JSX.Element => {
     endDate,
     submitterId: isAssigner ? selectedSubmitterId : undefined,
   });
+  const {
+    data: submissionsData,
+    isLoading: isSubmissionsLoading,
+    isError: isSubmissionsError,
+  }: any = useGetSubmissionsQuery(
+    {
+      assignmentId: assignment._id,
+      submitterId: isAssigner ? selectedSubmitterId : undefined,
+    },
+    { skip: isAssigner && !selectedSubmitterId }
+  );
 
   const calendarEntries = data?.calendar || [];
+  const submissions = submissionsData?.submissions || [];
+  const pastDueEntries = calendarEntries.filter(
+    (entry) => entry.date < todayDate
+  );
+  const pastDuePercentage = pastDueEntries.length
+    ? Math.round(
+        (pastDueEntries.filter((entry) => entry.status === "not_submitted")
+          .length /
+          pastDueEntries.length) *
+          100
+      )
+    : 0;
+  const partiallyAcceptedPercentage = submissions.length
+    ? Math.round(
+        (submissions.filter(
+          (submission) => submission.status === "partially_accepted"
+        ).length /
+          submissions.length) *
+          100
+      )
+    : 0;
 
   // Build date → color map
   const dateColorMap = useMemo(() => {
@@ -148,8 +182,12 @@ const CalendarStatus = ({ assignment, onClose }: any): JSX.Element => {
 
       {/* Calendar Grid */}
       <div className="min-h-0 flex-1 overflow-y-auto p-6">
-        {isLoading ? (
+        {isLoading || isSubmissionsLoading ? (
           <p className="text-gray-400 text-sm text-center py-8">Loading calendar...</p>
+        ) : isSubmissionsError ? (
+          <p className="text-red-400 text-sm text-center py-8">
+            Failed to load submission statistics.
+          </p>
         ) : (
           <>
             {/* Day headers */}
@@ -213,7 +251,12 @@ const CalendarStatus = ({ assignment, onClose }: any): JSX.Element => {
               {Object.entries(COLOR_MAP).map(([key, config]) => (
                 <div key={key} className="flex items-center gap-2 text-xs">
                   <span className={`w-3 h-3 rounded-full ${config.bg}`} />
-                  <span className="text-gray-400">{config.label}</span>
+                  <span className="text-gray-400">
+                    {config.label}
+                    {key === "red" && ` (${pastDuePercentage}%)`}
+                    {key === "yellow" &&
+                      ` (${partiallyAcceptedPercentage}%)`}
+                  </span>
                 </div>
               ))}
             </div>
