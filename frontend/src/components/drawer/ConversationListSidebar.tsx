@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { FaChevronLeft } from "react-icons/fa";
 import { MdLinkedCamera, MdOutlineSettingsSuggest } from "react-icons/md";
 import { IoLogOut, IoPerson } from "react-icons/io5";
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { useUserAuth } from '../../context-reducer/UserAuthContext';
 import chatIcon from "@/assets/icons/chatIcon.svg";
 import { sheetColor, sidebarBg } from '../../constant';
@@ -20,8 +20,10 @@ const ConversationListSidebar = ({ isOpen, setIsOpen, themeIndex }: any): JSX.El
       const { user, onlineUsers, logoutUser }: any = useUserAuth();
       const [isOpenPopup, setIsOpenPopup] = useState<boolean>(false);
       const [selectedTab, setSelectedTab] = useState<string>('illustrations');
-      const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
     const navigate = useNavigate();
+    const [searchParams, setSearchParams] = useSearchParams();
+    const isSettingsOpen = searchParams.get('profileSettings') === 'open';
+    const sidebarVisible = isOpen || isSettingsOpen;
     const dispatch = useDispatch();
     // const {logout} = useUser();
 
@@ -54,19 +56,37 @@ const ConversationListSidebar = ({ isOpen, setIsOpen, themeIndex }: any): JSX.El
         );
     }
 
-    if (!isOpen) return null;
+    const openSettings = () => {
+        const nextParams = new URLSearchParams(searchParams);
+        nextParams.set('profileSettings', 'open');
+        setSearchParams(nextParams);
+    };
+
+    const closeSettings = () => {
+        if (!isSettingsOpen) return;
+        const nextParams = new URLSearchParams(searchParams);
+        nextParams.delete('profileSettings');
+        setSearchParams(nextParams, { replace: true });
+    };
+
+    const closeSidebar = () => {
+        setIsOpen(false);
+        closeSettings();
+    };
+
+    if (!sidebarVisible) return null;
 
     return (
         <>
             {/* Overlay */}
             <div
                 className="fixed inset-0 bg-black/50 z-40 animate__animated animate__fadeIn animate__faster"
-                onClick={() => setIsOpen(false)}
+                onClick={closeSidebar}
             />
 
             {/* Sidebar */}
             <div
-                className={`fixed top-0 left-0 w-72 h-full ${sheetColor[themeIndex]} text-white overflow-y-auto shadow-2xl z-[100] animate__animated ${isOpen ? 'animate__slideInLeft animate__faster' : 'animate__slideOutLeft animate__faster'}`}
+                className={`fixed top-0 left-0 w-72 h-full ${sheetColor[themeIndex]} text-white overflow-y-auto shadow-2xl z-[100] animate__animated ${sidebarVisible ? 'animate__slideInLeft animate__faster' : 'animate__slideOutLeft animate__faster'}`}
             >
                 <div className="flex flex-col min-h-full">
                     {/* Main Content */}
@@ -106,7 +126,7 @@ const ConversationListSidebar = ({ isOpen, setIsOpen, themeIndex }: any): JSX.El
                             <div className="animate__animated animate__pulse animate__faster">
                                 <Button
                                     className="w-full sidebar-card flex items-center justify-start space-x-2 p-2"
-                                    onClick={() => setIsSettingsOpen(true)}
+                                    onClick={openSettings}
                                 >
                                     <MdOutlineSettingsSuggest className="text-green-500 text-xl" />
                                     <span>Settings</span>
@@ -145,7 +165,10 @@ const ConversationListSidebar = ({ isOpen, setIsOpen, themeIndex }: any): JSX.El
             {isSettingsOpen && (
                 <SettingsModal
                     isOpen={isSettingsOpen}
-                    setIsOpen={setIsSettingsOpen}
+                    setIsOpen={(open) => {
+                        if (open) openSettings();
+                        else closeSettings();
+                    }}
                     user={user}
                 />
             )}

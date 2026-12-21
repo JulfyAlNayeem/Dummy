@@ -77,16 +77,13 @@ const FormsPanel = ({ conversationId, onClose }: any): JSX.Element => {
           form._id?.toString()
     );
 
-  const updateFormsUrl = (
-    updates: Record<string, string | null>,
-    replace = false
-  ) => {
+  const updateFormsUrl = (updates: Record<string, string | null>) => {
     const nextParams = new URLSearchParams(searchParams);
     Object.entries(updates).forEach(([key, value]) => {
       if (value) nextParams.set(key, value);
       else nextParams.delete(key);
     });
-    setSearchParams(nextParams, { replace });
+    setSearchParams(nextParams);
   };
 
   const handleTabChange = (tab: string) => {
@@ -98,11 +95,11 @@ const FormsPanel = ({ conversationId, onClose }: any): JSX.Element => {
       formsTab: view === "assign" || view === "self-assign" ? "my-forms" : activeTab,
       formsView: view,
       formId: form?._id || null,
-    }, false);
+    });
   };
 
   const closeFormsView = (tab = activeTab) => {
-    updateFormsUrl({ formsTab: tab, formsView: null, formId: null }, true);
+    updateFormsUrl({ formsTab: tab, formsView: null, formId: null });
   };
 
   const handleDeleteForm = async (formId) => {
