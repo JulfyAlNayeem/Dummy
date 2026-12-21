@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { JSX } from 'react'
 
 import { cn } from '@/lib/utils';
 import { themeBg } from '@/lib/themeUtils';
@@ -12,7 +12,7 @@ interface LoadingProps {
 
 const Loading = ({ themeIndex = 0 }: LoadingProps): JSX.Element => {
   return (
-    <div className={cn(themeBg(themeIndex) || "bg-slate-950", "flex items-center flex-col justify-center h-screen w-full center")}>
+    <div className={cn(themeBg(themeIndex) || "bg-slate-950", "fixed inset-0 z-[9999] flex h-[100dvh] w-full flex-col items-center justify-center gap-2")}>
       <ChatLogo />
       <div className="flex items-center gap-2"><span
         className="italic text-white text-nowrap  text-xs gradient-text"
@@ -21,7 +21,7 @@ const Loading = ({ themeIndex = 0 }: LoadingProps): JSX.Element => {
         Dedicated to Allah and his Rasul
       </span><Darud /></div>
       <div
-        className="message-loader-container"
+        className="message-loader-container !my-0"
         style={{ '--loader-color': emojiColor[themeIndex] || emojiColor[0] } as React.CSSProperties}
         aria-label="Loading"
         role="status"
