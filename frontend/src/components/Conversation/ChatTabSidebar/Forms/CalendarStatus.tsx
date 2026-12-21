@@ -75,11 +75,18 @@ const CalendarStatus = ({ assignment, onClose }: any): JSX.Element => {
   const pastDueEntries = calendarEntries.filter(
     (entry) => entry.date < todayDate
   );
+  const notFilledDays = pastDueEntries.filter(
+    (entry) => entry.status === "not_submitted"
+  ).length;
+  const filledDays = pastDueEntries.length - notFilledDays;
   const pastDuePercentage = pastDueEntries.length
+    ? Math.round((notFilledDays / pastDueEntries.length) * 100)
+    : 0;
+  const allAcceptedPercentage = submissions.length
     ? Math.round(
-        (pastDueEntries.filter((entry) => entry.status === "not_submitted")
+        (submissions.filter((submission) => submission.status === "accepted")
           .length /
-          pastDueEntries.length) *
+          submissions.length) *
           100
       )
     : 0;
@@ -253,6 +260,7 @@ const CalendarStatus = ({ assignment, onClose }: any): JSX.Element => {
                   <span className={`w-3 h-3 rounded-full ${config.bg}`} />
                   <span className="text-gray-400">
                     {config.label}
+                    {key === "green" && ` (${allAcceptedPercentage}%)`}
                     {key === "red" && ` (${pastDuePercentage}%)`}
                     {key === "yellow" &&
                       ` (${partiallyAcceptedPercentage}%)`}
@@ -260,6 +268,10 @@ const CalendarStatus = ({ assignment, onClose }: any): JSX.Element => {
                 </div>
               ))}
             </div>
+            <p className="mt-3 text-xs text-gray-400">
+              Past expected days: {filledDays} filled, {notFilledDays} not
+              filled.
+            </p>
           </>
         )}
       </div>
