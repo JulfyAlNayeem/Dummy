@@ -268,10 +268,19 @@ const CalendarStatus = ({ assignment, onClose }: any): JSX.Element => {
                 </div>
               ))}
             </div>
-            <p className="mt-3 text-xs text-gray-400">
-              Past expected days: {filledDays} filled, {notFilledDays} not
-              filled.
-            </p>
+            <div className="mt-3 flex items-center gap-2 text-xs text-gray-400">
+              <span
+                className="h-3 w-3 rounded-full"
+                style={{
+                  background:
+                    "linear-gradient(90deg, #22c55e 50%, #ef4444 50%)",
+                }}
+              />
+              <p>
+                Past expected days: {filledDays} filled, {notFilledDays} not
+                filled.
+              </p>
+            </div>
           </>
         )}
       </div>
