@@ -82,7 +82,6 @@ const ChatTabSidebar = ({ profileImage, name, isOpen, onClose }: { profileImage:
   const { user }: any = useUserAuth();
   const [blockUser]: any = useBlockUserMutation();
   const callActions: any = useCall();
-  const callContext: any = useCall();
 
   // State for profile picture uploader
   const [isOpenPopup, setIsOpenPopup] = useState<boolean>(false);
@@ -274,40 +273,60 @@ const ChatTabSidebar = ({ profileImage, name, isOpen, onClose }: { profileImage:
     { icon: Sparkles, title: "Word effects", onClick: () => { } },
   ];
 
-  // Calling buttons are intentionally disabled.
-  // const handleAudioCall = async () => {
-  //   try {
-  //     if (isGroup) {
-  //       const participantIds = fullConversation?.group?.participants?.map(p => p._id || p) || [];
-  //       await callContext.initiateGroupCall(conversationId, 'audio', participantIds);
-  //     } else {
-  //       const calleeId = participant?._id || participant;
-  //       await callContext.initiateCall(calleeId, 'audio', conversationId);
-  //     }
-  //     onClose();
-  //   } catch (error) {
-  //     toast.error('Failed to start audio call. Please check microphone permissions.');
-  //   }
-  // };
+  const startCall = (callType: "audio" | "video") => {
+    const activeConversationId = conversationId || routeConversationId;
+    if (!activeConversationId || activeConversationId === "new") {
+      toast.error("Calls are available after a conversation starts.");
+      return;
+    }
+    if (!callActions?.isSocketConnected) {
+      toast.error("Call service is not connected. Please try again.");
+      return;
+    }
 
-  // const handleVideoCall = async () => {
-  //   try {
-  //     if (isGroup) {
-  //       const participantIds = fullConversation?.group?.participants?.map(p => p._id || p) || [];
-  //       await callContext.initiateGroupCall(conversationId, 'video', participantIds);
-  //     } else {
-  //       const calleeId = participant?._id || participant;
-  //       await callContext.initiateCall(calleeId, 'video', conversationId);
-  //     }
-  //     onClose();
-  //   } catch (error) {
-  //     toast.error('Failed to start video call. Please check camera/microphone permissions.');
-  //   }
-  // };
+    if (isGroup) {
+      const participantIds = (fullConversation?.participants || [])
+        .map((person) =>
+          String(typeof person === "string" ? person : person?._id || "")
+        )
+        .filter((id) => id && id !== String(user?._id));
+      if (participantIds.length === 0) {
+        toast.error("Unable to load this group's participants. Please try again.");
+        return;
+      }
+      callActions.initiateGroupCall(
+        activeConversationId,
+        callType,
+        participantIds
+      );
+    } else {
+      const conversationParticipants = fullConversation?.participants || [];
+      const otherParticipant = conversationParticipants.find(
+        (person) =>
+          String(typeof person === "string" ? person : person?._id) !==
+          String(user?._id)
+      );
+      const calleeId =
+        typeof otherParticipant === "string"
+          ? otherParticipant
+          : otherParticipant?._id || participant?._id || participant;
+      if (!calleeId) {
+        toast.error("Unable to find the other participant. Please try again.");
+        return;
+      }
+      callActions.initiateCall(
+        String(calleeId),
+        callType,
+        activeConversationId
+      );
+    }
+
+    onClose();
+  };
 
   const actionButtons = [
-    // { icon: Phone, label: "Audio", onClick: handleAudioCall },
-    // { icon: Video, label: "Video", onClick: handleVideoCall },
+    { icon: Phone, label: "Audio", onClick: () => startCall("audio") },
+    { icon: Video, label: "Video", onClick: () => startCall("video") },
     { icon: User, label: "Profile", onClick: () => setCurrentView("profile") },
     { icon: BellOff, label: "Mute", onClick: () => { } },
   ];
