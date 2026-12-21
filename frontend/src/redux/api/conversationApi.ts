@@ -165,6 +165,16 @@ export const conversationApi = createApi({
       invalidatesTags: ["DisappearingMessages"],
     }),
 
+    // Mute or unmute notifications for the current user in a conversation
+    updateConversationMute: builder.mutation({
+      query: ({ conversationId, muted }) => ({
+        url: `/${conversationId}/mute`,
+        method: "PATCH",
+        body: { muted },
+      }),
+      invalidatesTags: ["Conversation"],
+    }),
+
     // Update group image
     updateGroupImage: builder.mutation({
       query: ({ conversationId, image }) => ({
@@ -207,6 +217,7 @@ export const {
   useGetUnreadRequestCountQuery,
   useGetDisappearingMessagesQuery,
   useUpdateDisappearingMessagesMutation,
+  useUpdateConversationMuteMutation,
   useUpdateGroupImageMutation,
   useUpdateEncryptionMethodMutation,
 } = conversationApi;

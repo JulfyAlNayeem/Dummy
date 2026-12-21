@@ -257,6 +257,10 @@ export const getConversationById = async (req, res) => {
     //  Format response
     const formattedConversation = {
       ...conversation,
+      isMuted: conversation.mutedBy?.some(
+        (id) => id.toString() === req.user._id.toString()
+      ) || false,
+      mutedBy: undefined,
       participants: conversation.participants.map((user) => ({
         _id: user._id,
         name: user.name,
@@ -570,6 +574,54 @@ export const getDisappearingMessages = async (req, res) => {
   } catch (error) {
     console.error("Error getting disappearing messages:", error);
     res.status(500).json({ message: "Server error." });
+  }
+};
+
+export const updateConversationMute = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { muted } = req.body;
+    const userId = req.user._id;
+
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({ message: "Invalid conversation ID." });
+    }
+    if (typeof muted !== "boolean") {
+      return res.status(400).json({ message: "muted must be a boolean." });
+    }
+
+    const conversation = await Conversation.findById(id).select(
+      "participants mutedBy"
+    );
+    if (!conversation) {
+      return res.status(404).json({ message: "Conversation not found." });
+    }
+
+    const isParticipant = conversation.participants.some(
+      (participantId) => participantId.toString() === userId.toString()
+    );
+    if (!isParticipant) {
+      return res
+        .status(403)
+        .json({ message: "You are not a participant in this conversation." });
+    }
+
+    if (muted) {
+      await Conversation.updateOne(
+        { _id: id },
+        { $addToSet: { mutedBy: userId } }
+      );
+    } else {
+      await Conversation.updateOne(
+        { _id: id },
+        { $pull: { mutedBy: userId } }
+      );
+    }
+
+    return res.status(200).json({ isMuted: muted });
+  } catch (error) {
+    console.error("Error updating conversation mute setting:", error);
+    return res.status(500).json({ message: "Failed to update mute setting." });
   }
 };
 

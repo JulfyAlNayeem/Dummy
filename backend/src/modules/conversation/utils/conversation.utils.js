@@ -22,6 +22,7 @@ export const formatConversation = (convo, userId) => {
         image: user.image,
       })),
       unreadMessages: unreadCount,
+      isMuted: convo.mutedBy?.some((id) => id.toString() === userId.toString()) || false,
       encryptionMethod: convo.encryptionMethod || 'Backend',
     };
   } else {
@@ -37,6 +38,7 @@ export const formatConversation = (convo, userId) => {
         image: user.image,
       })),
       unreadMessages: unreadCount,
+      isMuted: convo.mutedBy?.some((id) => id.toString() === userId.toString()) || false,
       encryptionMethod: convo.encryptionMethod || 'Backend',
     };
   }

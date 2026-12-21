@@ -29,7 +29,7 @@ import { generatePath, useLocation, useNavigate, useParams } from "react-router-
 import { useUserAuth } from '@/context-reducer/UserAuthContext';
 import ProfilePictureUploader from "../settings/ProfilePictureUploader";
 import { FaCamera } from 'react-icons/fa';
-import { useFetchConversationByIdQuery, useUpdateGroupImageMutation, useDeleteConversationMutation, useLeaveConversationMutation } from '@/redux/api/conversationApi';
+import { useFetchConversationByIdQuery, useUpdateGroupImageMutation, useDeleteConversationMutation, useLeaveConversationMutation, useUpdateConversationMuteMutation } from '@/redux/api/conversationApi';
 import { Button } from "../ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "../ui/avatar";
 import {
@@ -108,6 +108,8 @@ const ChatTabSidebar = ({ profileImage, name, isOpen, onClose }: { profileImage:
 
   const [deleteConversation] = useDeleteConversationMutation();
   const [leaveConversation] = useLeaveConversationMutation();
+  const [updateConversationMute, { isLoading: isUpdatingMute }] =
+    useUpdateConversationMuteMutation();
 
   const handleSelectImage = (image) => {
     setPendingImage(image);
@@ -324,11 +326,30 @@ const ChatTabSidebar = ({ profileImage, name, isOpen, onClose }: { profileImage:
     onClose();
   };
 
+  const toggleConversationMute = async () => {
+    try {
+      const muted = !fullConversation?.isMuted;
+      await updateConversationMute({ conversationId, muted }).unwrap();
+      toast.success(muted ? "Conversation muted." : "Conversation unmuted.");
+    } catch (error) {
+      toast.error(error?.data?.message || "Failed to update mute setting.");
+    }
+  };
+
   const actionButtons = [
     { icon: Phone, label: "Audio", onClick: () => startCall("audio") },
     { icon: Video, label: "Video", onClick: () => startCall("video") },
     { icon: User, label: "Profile", onClick: () => setCurrentView("profile") },
-    { icon: BellOff, label: "Mute", onClick: () => { } },
+    {
+      icon: fullConversation?.isMuted ? Bell : BellOff,
+      label: isUpdatingMute
+        ? "Saving..."
+        : fullConversation?.isMuted
+          ? "Unmute"
+          : "Mute",
+      onClick: toggleConversationMute,
+      disabled: isUpdatingMute || !conversationId,
+    },
   ];
 
   const SettingsView = () => (
@@ -401,6 +422,7 @@ const ChatTabSidebar = ({ profileImage, name, isOpen, onClose }: { profileImage:
               size="lg"
               className={themeChatInput(themeIndex, "w-12 h-12 rounded-full p-0 mb-2")}
               onClick={button.onClick}
+              disabled={button.disabled}
             >
               <button.icon className="h-5 w-5 text-gray-100" />
             </Button>

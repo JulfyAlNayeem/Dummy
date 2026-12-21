@@ -126,6 +126,10 @@ const GlobalMessageHandler = (): JSX.Element | null => {
     if (conversationId === activeConversationId) {
       return;
     }
+    const conversation = allConversations.find(
+      (item) => String(item._id) === String(conversationId)
+    );
+    if (conversation?.isMuted) return;
 
     // Show toast notification for new message
     const senderName = senderInfo?.name || 'Someone';
@@ -157,7 +161,7 @@ const GlobalMessageHandler = (): JSX.Element | null => {
       position: 'top-right',
     });
 
-  }, [user?._id, activeConversationId]);
+  }, [user?._id, activeConversationId, allConversations]);
 
   /**
    * Handle conversation updates (new message, status changes, etc.)
