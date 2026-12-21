@@ -11,10 +11,12 @@ import Loading from "./pages/Loading";
 import ErrorFallback from "./pages/ErrorFallback";
 import { ErrorBoundary } from "react-error-boundary";
 import AuthErrorBoundary from "./pages/AuthErrorBoundary";
+import { useUserAuth } from "./context-reducer/UserAuthContext";
 
 
 function App(): JSX.Element {
   const { themeIndex = 0, user }: any = useUser() || {};
+  const { loading: authInitializing }: any = useUserAuth();
 
   useEffect(() => {
     console.log("Bismillah! In the name of Allah.");
@@ -42,6 +44,10 @@ function App(): JSX.Element {
     console.debug = function () { };   // disables console.debug
     console.warn = function () { };    // optionally disable warnings
     console.error = function () { };   // optionally disable errors
+  }
+
+  if (authInitializing) {
+    return <Loading themeIndex={themeIndex} />;
   }
 
   return (

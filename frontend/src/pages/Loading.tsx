@@ -2,6 +2,7 @@ import React from 'react'
 
 import { cn } from '@/lib/utils';
 import { themeBg } from '@/lib/themeUtils';
+import { emojiColor } from '@/constant';
 import ChatLogo from '@/components/Svg/ChatLogo';
 import Darud from '@/components/Svg/Darud';
 
@@ -19,7 +20,17 @@ const Loading = ({ themeIndex = 0 }: LoadingProps): JSX.Element => {
       >
         Dedicated to Allah and his Rasul
       </span><Darud /></div>
-      <div className="site-loader"></div>
+      <div
+        className="message-loader-container"
+        style={{ '--loader-color': emojiColor[themeIndex] || emojiColor[0] } as React.CSSProperties}
+        aria-label="Loading"
+        role="status"
+      >
+        <div className="message-loader">
+          <span className="message-loader__ring" />
+          <span className="message-loader__ring" />
+        </div>
+      </div>
     </div>
   )
 }
