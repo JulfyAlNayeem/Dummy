@@ -398,13 +398,13 @@ const FormListItem = ({
             <MoreVertical className="h-4 w-4" />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="bg-gray-800 border-gray-700 text-gray-100">
+        <DropdownMenuContent align="end" className="bg-gray-800 border-gray-700 text-gray-100  z-[130]">
           {actions.map((action) => (
             <DropdownMenuItem
               key={action.label}
               disabled={action.disabled}
               onSelect={action.onClick}
-              className="focus:bg-gray-700 focus:text-white"
+              className="focus:bg-gray-700 focus:text-white  z-[130]"
             >
               {action.icon}
               {action.label}

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { JSX, useState } from "react";
 import { Clock, ChevronRight, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -114,7 +114,7 @@ const DisappearingMessagesItem = ({ conversationId }: { conversationId: string }
           </div>
         </DropdownMenuTrigger>
 
-        <DropdownMenuContent className="w-56 bg-gray-800 border border-gray-700 text-gray-100">
+        <DropdownMenuContent className="w-56 bg-gray-800 border border-gray-700  z-[130] text-gray-100">
           {!showCustomInput ? (
             <div className="p-1">
               {/* Render preset options (non-custom) first */}
