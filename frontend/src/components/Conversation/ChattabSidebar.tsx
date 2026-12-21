@@ -61,7 +61,6 @@ import {
   DisappearingMessagesItem,
   MenuSection,
   ReportDialog,
-  MessagePermissionsItem,
   FormsItem,
 } from "./ChatTabSidebar/index";
 
@@ -395,7 +394,6 @@ const ChatTabSidebar = ({ profileImage, name, isOpen, onClose }: { profileImage:
         <h3 className="text-gray-100 text-xs font-medium mb-3 px-4 uppercase tracking-wider">
           Privacy and support
         </h3>
-        <MessagePermissionsItem conversationId={conversationId} />
         <FormsItem onClick={handleForms} />
         <div
           className="flex items-center px-4 py-3 hover:bg-white/10 transition-colors cursor-pointer rounded-xl"

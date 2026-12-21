@@ -187,7 +187,6 @@ export const conversationApi = createApi({
       invalidatesTags: ["Conversation"],
     }),
 
-    // (permission endpoints moved to permissionApi)
   }),
 });
 
@@ -210,5 +209,4 @@ export const {
   useUpdateDisappearingMessagesMutation,
   useUpdateGroupImageMutation,
   useUpdateEncryptionMethodMutation,
-  // permission hooks moved to permissionApi
 } = conversationApi;

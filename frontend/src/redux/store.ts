@@ -21,7 +21,6 @@ import { assignmentApi } from "./api/classGroup/assignmentApi";
 import { attendanceApi } from "./api/classGroup/attendanceApi";
 import { classManagementApi } from "./api/classGroup/classManagementApi";
 import { messageApi } from "./api/messageApi";
-import { permissionApi } from "./api/permissionApi";
 import { persistReducer as persistReducerSingle } from "redux-persist";
 import { socialApi } from "./api/social/socialApi";
 import { noticeApi } from "./api/admin/noticeApi";
@@ -97,7 +96,6 @@ const reducers = {
   [classManagementApi.reducerPath]: classManagementApi.reducer,
   [attendanceApi.reducerPath]: attendanceApi.reducer,
   [socialApi.reducerPath]: socialApi.reducer,
-  [permissionApi.reducerPath]: permissionApi.reducer,
   [reminderApi.reducerPath]: reminderApi.reducer,
   [formApi.reducerPath]: formApi.reducer,
   [callApi.reducerPath]: callApi.reducer,
@@ -136,7 +134,6 @@ export const store = configureStore({
       classManagementApi.middleware,
       attendanceApi.middleware,
       socialApi.middleware,
-      permissionApi.middleware,
       reminderApi.middleware,
       formApi.middleware,
       callApi.middleware,

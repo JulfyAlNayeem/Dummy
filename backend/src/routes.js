@@ -19,7 +19,6 @@ import { noticeRoutes } from "./modules/notice/index.js";
 import { siteSecurityRoutes } from "./modules/siteSecurity/index.js";
 import { conversationKeyRoutes } from "./modules/conversationKey/index.js";
 import { reportRoutes } from "./modules/report/index.js";
-import { permissionRoutes } from "./modules/permission/index.js";
 import { socialRoutes } from "./modules/social/index.js";
 import { formRoutes } from "./modules/form/index.js";
 import reminderRoutes from "./modules/reminder/reminder.routes.js";
@@ -52,7 +51,6 @@ apiRoute.use("/social", socialRoutes);
 apiRoute.use("/site-security", siteSecurityRoutes);
 apiRoute.use("/conversation-keys", conversationKeyRoutes);
 apiRoute.use("/reports", reportRoutes);
-apiRoute.use("/permissions", permissionRoutes);
 apiRoute.use("/forms", formRoutes);
 apiRoute.use("/reminders", reminderRoutes);
 apiRoute.use("/uploads", uploadsRoutes); // Secure uploads with authentication
