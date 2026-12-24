@@ -60,6 +60,15 @@ export const formApi = createApi({
       invalidatesTags: ["FormAssignments"],
     }),
 
+    updateAssignmentReviewer: builder.mutation({
+      query: ({ assignmentId, reviewerId }) => ({
+        url: `/assignments/${assignmentId}/reviewer`,
+        method: "PATCH",
+        body: { reviewerId },
+      }),
+      invalidatesTags: ["FormAssignments", "FormSubmissions", "CalendarStatus"],
+    }),
+
     getMyAssignments: builder.query({
       query: () => "/assignments/my",
       providesTags: ["FormAssignments"],
@@ -149,6 +158,7 @@ export const {
   // Assignments
   useAssignFormMutation,
   useSelfAssignFormMutation,
+  useUpdateAssignmentReviewerMutation,
   useGetMyAssignmentsQuery,
   useGetAssignmentsByConversationQuery,
   useDeactivateAssignmentMutation,

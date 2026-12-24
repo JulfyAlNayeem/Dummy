@@ -13,6 +13,7 @@ import {
   getAssignmentsByConversation,
   getMyAssignments,
   deactivateAssignment,
+  updateAssignmentReviewer,
   deleteAssignment,
   selfAssignForm,
   // Submissions
@@ -41,6 +42,7 @@ router.post("/assignments/self", isLogin, selfAssignForm);
 router.get("/assignments/my", isLogin, getMyAssignments);
 router.get("/assignments/conversation/:conversationId", isLogin, getAssignmentsByConversation);
 router.patch("/assignments/:assignmentId/deactivate", isLogin, deactivateAssignment);
+router.patch("/assignments/:assignmentId/reviewer", isLogin, updateAssignmentReviewer);
 router.delete("/assignments/:assignmentId", isLogin, deleteAssignment);
 
 // ─── Submissions ───

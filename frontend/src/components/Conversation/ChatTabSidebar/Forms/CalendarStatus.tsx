@@ -41,7 +41,11 @@ const CalendarStatus = ({ assignment, onClose }: any): JSX.Element => {
     }))
     .filter((assignee: any) => assignee.id);
   const isAssigner =
-    (assignment.assigner?._id || assignment.assigner || assignment.assignedBy?._id)
+    (assignment.reviewer?._id ||
+      assignment.reviewer ||
+      assignment.assigner?._id ||
+      assignment.assigner ||
+      assignment.assignedBy?._id)
       ?.toString() === user?._id?.toString();
   const [selectedSubmitterId, setSelectedSubmitterId] = useState<string>(
     assignees[0]?.id || ""

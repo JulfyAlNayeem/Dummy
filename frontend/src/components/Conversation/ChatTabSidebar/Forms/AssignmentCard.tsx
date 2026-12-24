@@ -8,6 +8,7 @@ import {
   FileText,
   XCircle,
   Trash2,
+  UserCheck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -20,7 +21,9 @@ import {
   useDeactivateAssignmentMutation,
   useDeleteAssignmentMutation,
   useGetSubmissionsQuery,
+  useUpdateAssignmentReviewerMutation,
 } from "@/redux/api/formApi";
+import { useFetchConversationByIdQuery } from "@/redux/api/conversationApi";
 import { useUserAuth } from "@/context-reducer/UserAuthContext";
 import { useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
@@ -43,12 +46,16 @@ const FREQUENCY_LABELS = {
 const AssignmentCard = ({ assignment, conversationId }: any): JSX.Element => {
   const { user }: any = useUserAuth();
   const [expanded, setExpanded] = useState<boolean>(false);
+  const [isEditingReviewer, setIsEditingReviewer] = useState<boolean>(false);
+  const [selectedReviewerId, setSelectedReviewerId] = useState<string>("");
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [deactivateAssignment, { isLoading: isDeactivating }]: any =
     useDeactivateAssignmentMutation();
   const [deleteAssignment, { isLoading: isDeleting }]: any =
     useDeleteAssignmentMutation();
+  const [updateAssignmentReviewer, { isLoading: isUpdatingReviewer }]: any =
+    useUpdateAssignmentReviewerMutation();
   const modalAssignmentId = searchParams.get("formAssignment");
   const modalView = searchParams.get("formView");
   const isCalendarOpen =
@@ -61,8 +68,27 @@ const AssignmentCard = ({ assignment, conversationId }: any): JSX.Element => {
   const isAssigner =
     (assignment.assigner?._id || assignment.assigner || assignment.assignedBy?._id)
       ?.toString() === user?._id?.toString();
+  const isReviewer =
+    (assignment.reviewer?._id || assignment.reviewer || assignment.assigner?._id || assignment.assigner)
+      ?.toString() === user?._id?.toString();
   const isAssignee = assignment.assignees?.some(
     (a: any) => (a.userId || a.user?._id || a._id)?.toString() === user?._id?.toString()
+  );
+  const { data: conversationData, isLoading: isLoadingConversation }: any =
+    useFetchConversationByIdQuery(
+      { chatId: conversationId, userId: user?._id },
+      {
+        skip:
+          !isEditingReviewer ||
+          !conversationId ||
+          conversationId === "new" ||
+          !user?._id,
+      }
+    );
+  const reviewerOptions = (conversationData?.participants || []).filter(
+    (person: any) =>
+      String(typeof person === "string" ? person : person?._id) !==
+      String(user?._id)
   );
 
   const form = assignment.form;
@@ -127,6 +153,23 @@ const AssignmentCard = ({ assignment, conversationId }: any): JSX.Element => {
     }
   };
 
+  const saveReviewer = async (): Promise<void> => {
+    if (!selectedReviewerId) {
+      toast.error("Select someone to monitor this form.");
+      return;
+    }
+    try {
+      await updateAssignmentReviewer({
+        assignmentId: assignment._id,
+        reviewerId: selectedReviewerId,
+      }).unwrap();
+      setIsEditingReviewer(false);
+      toast.success("Form monitor updated.");
+    } catch (error) {
+      toast.error(error?.data?.message || "Failed to update the form monitor.");
+    }
+  };
+
   return (
     <>
     <div className="bg-gray-800/60 rounded-lg border border-gray-700/50 overflow-hidden">
@@ -148,7 +191,7 @@ const AssignmentCard = ({ assignment, conversationId }: any): JSX.Element => {
               >
                 {FREQUENCY_LABELS[assignment.frequency] || assignment.frequency}
               </Badge>
-              {isAssigner && (
+              {isReviewer && (
                 <span className="text-[10px] text-green-400">Reviewer</span>
               )}
               {isAssignee && !isAssigner && (
@@ -189,6 +232,95 @@ const AssignmentCard = ({ assignment, conversationId }: any): JSX.Element => {
               Since {new Date(assignment.startDate || assignment.createdAt).toLocaleDateString()}
             </div>
           </div>
+
+          {assignment.isSelfAssigned && isAssignee && (
+            <div className="space-y-2 rounded-md border border-gray-700/50 p-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-1.5 text-xs text-gray-400">
+                  <UserCheck className="h-3.5 w-3.5" />
+                  Monitor: {assignment.reviewer?.name || "Not selected"}
+                </span>
+                {!isEditingReviewer && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-7 text-xs text-blue-400"
+                    onClick={() => {
+                      setSelectedReviewerId(
+                        assignment.reviewer?._id ||
+                          (typeof assignment.reviewer === "string"
+                            ? assignment.reviewer
+                            : "")
+                      );
+                      setIsEditingReviewer(true);
+                    }}
+                  >
+                    Change
+                  </Button>
+                )}
+              </div>
+              {isEditingReviewer && (
+                <>
+                  {isLoadingConversation ? (
+                    <p className="text-xs text-gray-500">Loading participants...</p>
+                  ) : reviewerOptions.length === 0 ? (
+                    <p className="text-xs text-gray-500">
+                      No other conversation participants are available.
+                    </p>
+                  ) : (
+                    <select
+                      value={selectedReviewerId}
+                      onChange={(event) =>
+                        setSelectedReviewerId(event.target.value)
+                      }
+                      className="w-full rounded-md border border-gray-600 bg-gray-800 px-3 py-2 text-xs text-gray-100"
+                    >
+                      <option value="" disabled>
+                        Select a monitor
+                      </option>
+                      {reviewerOptions.map((person: any) => {
+                        const id =
+                          typeof person === "string" ? person : person._id;
+                        const name =
+                          typeof person === "string"
+                            ? "User"
+                            : person.name || "User";
+                        return (
+                          <option key={id} value={String(id)}>
+                            {name}
+                          </option>
+                        );
+                      })}
+                    </select>
+                  )}
+                  <div className="flex justify-end gap-2">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-7 text-xs text-gray-400"
+                      onClick={() => setIsEditingReviewer(false)}
+                      disabled={isUpdatingReviewer}
+                    >
+                      Cancel
+                    </Button>
+                    <Button
+                      size="sm"
+                      className="h-7 bg-blue-600 text-xs hover:bg-blue-700"
+                      onClick={saveReviewer}
+                      disabled={
+                        isUpdatingReviewer ||
+                        isLoadingConversation ||
+                        reviewerOptions.length === 0 ||
+                        !selectedReviewerId
+                      }
+                    >
+                      {isUpdatingReviewer ? "Saving..." : "Save"}
+                    </Button>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
 
           {/* Assignee names */}
           {assignment.assignees && assignment.assignees.length > 0 && (
@@ -240,7 +372,7 @@ const AssignmentCard = ({ assignment, conversationId }: any): JSX.Element => {
             )}
 
             {/* Review submissions (assigner only) */}
-            {isAssigner && (
+            {isReviewer && (
               <Button
                 size="sm"
                 className="bg-green-600 hover:bg-green-700 text-white text-xs gap-1"

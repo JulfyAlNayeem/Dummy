@@ -9,6 +9,7 @@ import {
   Trash2,
   ToggleLeft,
   Type,
+  UserCheck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -51,6 +52,7 @@ const FormAssigner = ({
   const { user }: any = useUserAuth();
   const [frequency, setFrequency] = useState<string>('daily');
   const [selectedAssignees, setSelectedAssignees] = useState<any[]>([]);
+  const [selectedReviewerId, setSelectedReviewerId] = useState<string>("");
   const [additionalFields, setAdditionalFields] = useState<any[]>([]);
 
   const [assignForm, { isLoading }]: any = useAssignFormMutation();
@@ -60,7 +62,7 @@ const FormAssigner = ({
   // Fetch conversation to get participants
   const { data: conversationData, isLoading: isLoadingConversation }: any = useFetchConversationByIdQuery(
     { chatId: conversationId, userId: user?._id },
-    { skip: selfAssign || !conversationId || conversationId === 'new' || !user?._id }
+    { skip: !conversationId || conversationId === 'new' || !user?._id }
   );
 
   // Extract participants from conversation data - handle multiple structures
@@ -87,6 +89,7 @@ const FormAssigner = ({
       return pId?.toString() !== user?._id?.toString();
     }
   );
+  const availableReviewers = availableAssignees;
 
   const toggleAssignee = (userId) => {
     setSelectedAssignees((prev) =>
@@ -112,6 +115,9 @@ const FormAssigner = ({
     if (!selfAssign && selectedAssignees.length === 0) {
       return toast.error("Select at least one assignee.");
     }
+    if (selfAssign && !selectedReviewerId) {
+      return toast.error("Select someone to monitor this form.");
+    }
 
     if (additionalFields.some((field) => !field.label.trim())) {
       return toast.error("All additional questions must have text.");
@@ -129,7 +135,11 @@ const FormAssigner = ({
       };
 
       if (selfAssign) {
-        await selfAssignForm({ ...payload, conversationId }).unwrap();
+        await selfAssignForm({
+          ...payload,
+          conversationId,
+          reviewerId: selectedReviewerId,
+        }).unwrap();
         toast.success("Form assigned to you!");
       } else {
         await assignForm({
@@ -195,6 +205,53 @@ const FormAssigner = ({
             </SelectContent>
           </Select>
         </div>
+
+        {selfAssign && (
+          <div className="space-y-2">
+            <Label className="text-gray-300 text-sm flex items-center gap-2">
+              <UserCheck className="h-4 w-4" /> Who will monitor this form?
+            </Label>
+            {isLoadingConversation ? (
+              <div className="flex items-center py-3">
+                <RefreshCw className="h-5 w-5 animate-spin text-gray-400" />
+              </div>
+            ) : availableReviewers.length === 0 ? (
+              <p className="text-sm text-gray-500">
+                Add another participant to this conversation before assigning a monitor.
+              </p>
+            ) : (
+              <Select
+                value={selectedReviewerId}
+                onValueChange={setSelectedReviewerId}
+              >
+                <SelectTrigger className="bg-gray-800 border-gray-700 text-gray-100">
+                  <SelectValue placeholder="Select a conversation participant" />
+                </SelectTrigger>
+                <SelectContent className="bg-gray-800 border-gray-700 z-[150]">
+                  {availableReviewers.map((person) => {
+                    const id = typeof person === "object" ? person._id : person;
+                    const displayName =
+                      typeof person === "object"
+                        ? person.name || person.username || "User"
+                        : "User";
+                    return (
+                      <SelectItem
+                        key={id}
+                        value={String(id)}
+                        className="text-gray-100 focus:bg-gray-700"
+                      >
+                        {displayName}
+                      </SelectItem>
+                    );
+                  })}
+                </SelectContent>
+              </Select>
+            )}
+            <p className="text-xs text-gray-500">
+              They can view and review your submissions.
+            </p>
+          </div>
+        )}
 
         {form.visibility === "public" && (
           <div className="space-y-3">
@@ -389,6 +446,8 @@ const FormAssigner = ({
           disabled={
             isLoading ||
             isSelfAssigning ||
+            isLoadingConversation ||
+            (selfAssign && (!selectedReviewerId || availableReviewers.length === 0)) ||
             (!selfAssign && selectedAssignees.length === 0)
           }
         >

@@ -22,7 +22,8 @@ const assignmentFieldSchema = new Schema({
 /**
  * Form Assignment Schema
  * Represents a recurring form task assigned to users within a conversation.
- * The assigner becomes the reviewer.
+ * Regular assignments are reviewed by the assigner; self-assigned forms can
+ * name another conversation participant as their reviewer.
  */
 const formAssignmentSchema = new Schema(
   {
@@ -40,6 +41,11 @@ const formAssignmentSchema = new Schema(
       type: Schema.Types.ObjectId,
       ref: "User",
       required: true,
+    },
+    reviewer: {
+      type: Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
     },
     assignees: [
       {

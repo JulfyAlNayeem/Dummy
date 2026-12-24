@@ -412,6 +412,7 @@ export const selfAssignForm = async (req, res) => {
       frequency,
       startDate,
       additionalFields,
+      reviewerId,
     } = req.body;
     const userId = req.user._id;
 
@@ -430,6 +431,19 @@ export const selfAssignForm = async (req, res) => {
     );
     if (!isParticipant) {
       return res.status(403).json({ message: "You are not a participant." });
+    }
+    if (!reviewerId || reviewerId.toString() === userId.toString()) {
+      return res.status(400).json({
+        message: "Choose another conversation participant to monitor this form.",
+      });
+    }
+    const isReviewerParticipant = conversation.participants.some(
+      (participantId) => participantId.toString() === reviewerId.toString()
+    );
+    if (!isReviewerParticipant) {
+      return res.status(400).json({
+        message: "The reviewer must be a participant in this conversation.",
+      });
     }
 
     const form = await Form.findById(formId);
@@ -460,6 +474,7 @@ export const selfAssignForm = async (req, res) => {
       form: formId,
       conversation: conversationId,
       assigner: userId,
+      reviewer: reviewerId,
       assignees: [userId],
       frequency,
       startDate: startDate || new Date(),
@@ -470,6 +485,7 @@ export const selfAssignForm = async (req, res) => {
     const populated = await FormAssignment.findById(assignment._id)
       .populate("form", "name fields visibility")
       .populate("assigner", "name")
+      .populate("reviewer", "name")
       .populate("assignees", "name")
       .lean();
 
@@ -501,10 +517,11 @@ export const getAssignmentsByConversation = async (req, res) => {
 
     const assignments = await FormAssignment.find({
       conversation: conversationId,
-      $or: [{ assigner: userId }, { assignees: userId }],
+      $or: [{ assigner: userId }, { assignees: userId }, { reviewer: userId }],
     })
       .populate("form", "name fields visibility")
       .populate("assigner", "name")
+      .populate("reviewer", "name")
       .populate("assignees", "name")
       .sort({ createdAt: -1 })
       .lean();
@@ -528,6 +545,7 @@ export const getMyAssignments = async (req, res) => {
     })
       .populate("form", "name fields")
       .populate("assigner", "name")
+      .populate("reviewer", "name")
       .populate("conversation", "name")
       .sort({ createdAt: -1 })
       .lean();
@@ -561,6 +579,65 @@ export const deactivateAssignment = async (req, res) => {
   } catch (error) {
     console.error("Error deactivating assignment:", error);
     res.status(500).json({ message: "Failed to deactivate assignment." });
+  }
+};
+
+export const updateAssignmentReviewer = async (req, res) => {
+  try {
+    const { assignmentId } = req.params;
+    const { reviewerId } = req.body;
+    const userId = req.user._id;
+
+    if (!reviewerId || !mongoose.isValidObjectId(reviewerId)) {
+      return res.status(400).json({ message: "A valid reviewerId is required." });
+    }
+
+    const assignment = await FormAssignment.findById(assignmentId);
+    if (!assignment) {
+      return res.status(404).json({ message: "Assignment not found." });
+    }
+    if (!assignment.isSelfAssigned) {
+      return res.status(400).json({
+        message: "Only self-assigned forms can change their reviewer.",
+      });
+    }
+    if (!assignment.assignees.some((id) => id.toString() === userId.toString())) {
+      return res.status(403).json({
+        message: "Only the form owner can change its reviewer.",
+      });
+    }
+    if (reviewerId.toString() === userId.toString()) {
+      return res.status(400).json({
+        message: "Choose another participant to monitor this form.",
+      });
+    }
+
+    const conversation = await Conversation.findById(assignment.conversation);
+    if (!conversation) {
+      return res.status(404).json({ message: "Conversation not found." });
+    }
+    const isReviewerParticipant = conversation.participants.some(
+      (participantId) => participantId.toString() === reviewerId.toString()
+    );
+    if (!isReviewerParticipant) {
+      return res.status(400).json({
+        message: "The reviewer must be a participant in this conversation.",
+      });
+    }
+
+    assignment.reviewer = reviewerId;
+    await assignment.save();
+    const updatedAssignment = await FormAssignment.findById(assignment._id)
+      .populate("form", "name fields visibility")
+      .populate("assigner", "name")
+      .populate("reviewer", "name")
+      .populate("assignees", "name")
+      .lean();
+
+    return res.status(200).json({ assignment: updatedAssignment });
+  } catch (error) {
+    console.error("Error updating form reviewer:", error);
+    return res.status(500).json({ message: "Failed to update form reviewer." });
   }
 };
 
@@ -705,19 +782,20 @@ export const getSubmissions = async (req, res) => {
       return res.status(404).json({ message: "Assignment not found." });
     }
 
-    // Must be assigner (reviewer) or an assignee
-    const isAssigner = assignment.assigner.toString() === userId.toString();
+    // Must be the reviewer or an assignee
+    const reviewerId = assignment.reviewer || assignment.assigner;
+    const isReviewer = reviewerId.toString() === userId.toString();
     const isAssignee = assignment.assignees.some(
       (a) => a.toString() === userId.toString()
     );
-    if (!isAssigner && !isAssignee) {
+    if (!isReviewer && !isAssignee) {
       return res.status(403).json({ message: "Access denied." });
     }
 
     const filter = { assignment: assignmentId };
 
     // If assignee, only show their own
-    if (!isAssigner) {
+    if (!isReviewer) {
       filter.submitter = userId;
     } else if (submitterId) {
       filter.submitter = submitterId;
@@ -756,6 +834,7 @@ export const getSubmissionById = async (req, res) => {
         populate: [
           { path: "form", select: "name fields" },
           { path: "assigner", select: "name" },
+          { path: "reviewer", select: "name" },
         ],
       })
       .lean();
@@ -767,10 +846,11 @@ export const getSubmissionById = async (req, res) => {
     // Access: submitter or assigner
     const isSubmitter =
       submission.submitter._id.toString() === userId.toString();
-    const isAssigner =
-      submission.assignment.assigner._id.toString() === userId.toString();
+    const reviewer =
+      submission.assignment.reviewer || submission.assignment.assigner;
+    const isReviewer = reviewer._id.toString() === userId.toString();
 
-    if (!isSubmitter && !isAssigner) {
+    if (!isSubmitter && !isReviewer) {
       return res.status(403).json({ message: "Access denied." });
     }
 
@@ -785,7 +865,7 @@ export const getSubmissionById = async (req, res) => {
 
 /**
  * Review a submission (accept/reject individual answers)
- * Only the assigner (reviewer) can do this.
+ * Only the assigned reviewer can do this.
  * Body: { reviews: [{ fieldId, status: "accepted"|"rejected", note? }] }
  */
 export const reviewSubmission = async (req, res) => {
@@ -805,8 +885,9 @@ export const reviewSubmission = async (req, res) => {
       return res.status(404).json({ message: "Submission not found." });
     }
 
-    // Only assigner can review
-    if (submission.assignment.assigner.toString() !== userId.toString()) {
+    // Older assignments without an explicit reviewer remain reviewed by their assigner.
+    const reviewerId = submission.assignment.reviewer || submission.assignment.assigner;
+    if (reviewerId.toString() !== userId.toString()) {
       return res.status(403).json({ message: "Only the reviewer can review." });
     }
 
@@ -869,20 +950,21 @@ export const getCalendarStatus = async (req, res) => {
     }
 
     // Access check
-    const isAssigner = assignment.assigner.toString() === userId.toString();
+    const reviewerId = assignment.reviewer || assignment.assigner;
+    const isReviewer = reviewerId.toString() === userId.toString();
     const isAssignee = assignment.assignees.some(
       (a) => a.toString() === userId.toString()
     );
-    if (!isAssigner && !isAssignee) {
+    if (!isReviewer && !isAssignee) {
       return res.status(403).json({ message: "Access denied." });
     }
 
-    const targetUserId = isAssigner
+    const targetUserId = isReviewer
       ? submitterId || assignment.assignees[0]
       : userId;
 
     if (
-      isAssigner &&
+      isReviewer &&
       !assignment.assignees.some(
         (assigneeId) => assigneeId.toString() === targetUserId?.toString()
       )
