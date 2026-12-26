@@ -23,7 +23,7 @@ export const useMessageDecryption = (messageText: any, conversationId: any, send
     // Check for SMTE format (should already be decrypted by server, but guard)
     if (text.startsWith('SMTE:') && text.split(':').length === 5) return true;
 
-    if (text.startsWith('V1E2:')) return true;
+    if (text.startsWith('V1E2:') || text.startsWith('V1E3:')) return true;
 
     // Check for ECDH format (JSON with ciphertext)
     try {

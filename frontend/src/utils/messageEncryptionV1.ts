@@ -8,9 +8,13 @@ import {
 // Cache to store derived keys by conversationId
 const keyCache = {};
 const v1AesKeyCache = new Map<string, Promise<CryptoKey>>();
-const V1_MESSAGE_PREFIX = "V1E2:";
+const V1_MESSAGE_PREFIX = "V1E3:";
+const LEGACY_V1_MESSAGE_PREFIX = "V1E2:";
 const V1_PBKDF2_ITERATIONS = 600000;
 const V1_SETTINGS_EXPORT_FORMAT = "dummy-second-v1-settings";
+export const DEFAULT_AUTH_TAG_POSITIONS = [2, 6, 10, 14, 18];
+export const DEFAULT_AUTH_TAG_KEY_LENGTH = 4;
+const AUTH_TAG_LENGTH = 16;
 
 export interface V1SenderSettings {
   configId: string;
@@ -19,6 +23,8 @@ export interface V1SenderSettings {
   positions: number[];
   keyLength: number;
   corruptionKeys: string[];
+  authTagPositions: number[];
+  authTagKeyLength: number;
 }
 
 function getV1SettingsStorageKey(conversationId: string, senderId: string): string {
@@ -29,6 +35,14 @@ function parseV1SenderSettings(stored: string | null): V1SenderSettings | null {
   if (!stored) return null;
   try {
     const parsed = JSON.parse(stored);
+    const authTagPositions =
+      parsed.authTagPositions === undefined
+        ? DEFAULT_AUTH_TAG_POSITIONS
+        : parsed.authTagPositions;
+    const authTagKeyLength =
+      parsed.authTagKeyLength === undefined
+        ? DEFAULT_AUTH_TAG_KEY_LENGTH
+        : parsed.authTagKeyLength;
     if (
       typeof parsed.configId !== "string" ||
       parsed.configId.length < 16 ||
@@ -51,20 +65,37 @@ function parseV1SenderSettings(stored: string | null): V1SenderSettings | null {
       parsed.corruptionKeys.some(
         (key: string) =>
           typeof key !== "string" || key.length !== parsed.keyLength
-      )
+      ) ||
+      !Array.isArray(authTagPositions) ||
+      authTagPositions.length < 1 ||
+      authTagPositions.length > 23 ||
+      authTagPositions.some(
+        (position: number) =>
+          !Number.isSafeInteger(position) || position < 1 || position > 23
+      ) ||
+      !Number.isInteger(authTagKeyLength) ||
+      authTagKeyLength < 1 ||
+      authTagKeyLength > 64
     ) {
       return null;
     }
 
     const positions = [...parsed.positions].sort((a: number, b: number) => a - b);
+    const sortedAuthTagPositions = [...authTagPositions].sort(
+      (a: number, b: number) => a - b
+    );
     if (
       new Set(positions).size !== positions.length ||
-      positions.some((position: number, index: number) => position !== parsed.positions[index])
+      positions.some((position: number, index: number) => position !== parsed.positions[index]) ||
+      new Set(sortedAuthTagPositions).size !== sortedAuthTagPositions.length ||
+      sortedAuthTagPositions.some(
+        (position: number, index: number) => position !== authTagPositions[index]
+      )
     ) {
       return null;
     }
 
-    return parsed;
+    return { ...parsed, authTagPositions: sortedAuthTagPositions, authTagKeyLength };
   } catch {
     return null;
   }
@@ -87,7 +118,12 @@ function sameV1Settings(
     first.key2 === second.key2 &&
     first.keyLength === second.keyLength &&
     first.positions.length === second.positions.length &&
-    first.positions.every((position, index) => position === second.positions[index])
+    first.positions.every((position, index) => position === second.positions[index]) &&
+    first.authTagKeyLength === second.authTagKeyLength &&
+    first.authTagPositions.length === second.authTagPositions.length &&
+    first.authTagPositions.every(
+      (position, index) => position === second.authTagPositions[index]
+    )
   );
 }
 
@@ -133,8 +169,13 @@ export function getV1SenderSettingsVersions(
 export function saveV1SenderSettings(
   conversationId: string,
   senderId: string,
-  settings: Omit<V1SenderSettings, "corruptionKeys" | "configId"> & {
+  settings: Omit<
+    V1SenderSettings,
+    "corruptionKeys" | "configId" | "authTagPositions" | "authTagKeyLength"
+  > & {
     configId?: string;
+    authTagPositions?: number[];
+    authTagKeyLength?: number;
   }
 ): string {
   assertConversationId(conversationId);
@@ -159,13 +200,40 @@ export function saveV1SenderSettings(
     throw new Error("Enter between 1 and 100 unique positive corruption positions");
   }
   const positions = [...new Set(settings.positions)].sort((a, b) => a - b);
+  const requestedAuthTagPositions =
+    settings.authTagPositions ?? DEFAULT_AUTH_TAG_POSITIONS;
+  if (
+    !Array.isArray(requestedAuthTagPositions) ||
+    requestedAuthTagPositions.length < 1 ||
+    requestedAuthTagPositions.length > 23 ||
+    requestedAuthTagPositions.some(
+      (position) => !Number.isSafeInteger(position) || position < 1 || position > 23
+    )
+  ) {
+    throw new Error(
+      "Authentication tag positions must be integers from 1 to 23"
+    );
+  }
+  const authTagPositions = [...new Set(requestedAuthTagPositions)].sort(
+    (a, b) => a - b
+  );
+  const authTagKeyLength =
+    settings.authTagKeyLength ?? DEFAULT_AUTH_TAG_KEY_LENGTH;
   if (
     positions.length !== settings.positions.length ||
     !Number.isInteger(settings.keyLength) ||
     settings.keyLength < 1 ||
-    settings.keyLength > 64
+    settings.keyLength > 64 ||
+    !Number.isInteger(authTagKeyLength) ||
+    authTagKeyLength < 1 ||
+    authTagKeyLength > 64
   ) {
-    throw new Error("Corruption positions must be unique and key length must be 1-64");
+    throw new Error(
+      "Corruption positions must be unique and key lengths must be 1-64"
+    );
+  }
+  if (authTagPositions.length !== requestedAuthTagPositions.length) {
+    throw new Error("Authentication tag positions must be unique");
   }
 
   const storageKey = getV1SettingsStorageKey(conversationId, senderId);
@@ -177,7 +245,12 @@ export function saveV1SenderSettings(
     previous.key2 === settings.key2 &&
     previous.keyLength === settings.keyLength &&
     previous.positions.length === positions.length &&
-    previous.positions.every((position, index) => position === positions[index]);
+    previous.positions.every((position, index) => position === positions[index]) &&
+    previous.authTagKeyLength === authTagKeyLength &&
+    previous.authTagPositions.length === authTagPositions.length &&
+    previous.authTagPositions.every(
+      (position, index) => position === authTagPositions[index]
+    );
   const configId =
     settings.configId?.trim() ||
     (sameConfiguration ? previous.configId : generateV1ConfigId());
@@ -192,7 +265,14 @@ export function saveV1SenderSettings(
       ? previous.corruptionKeys
       : positions.map(() => generateCorruptionKey(settings.keyLength));
 
-  const nextSettings = { ...settings, configId, positions, corruptionKeys };
+  const nextSettings = {
+    ...settings,
+    configId,
+    positions,
+    corruptionKeys,
+    authTagPositions,
+    authTagKeyLength,
+  };
   const conflictingVersion = previousVersions.find(
     (version) => version.configId === configId && !sameV1Settings(version, nextSettings)
   );
@@ -265,6 +345,8 @@ export function exportV1SettingsBundle(
         key2: settings.key2,
         positions: settings.positions,
         keyLength: settings.keyLength,
+        authTagPositions: settings.authTagPositions,
+        authTagKeyLength: settings.authTagKeyLength,
       },
     },
     null,
@@ -309,6 +391,8 @@ export function importV1SettingsBundle(
     key2: bundle.settings?.key2,
     positions: bundle.settings?.positions,
     keyLength: bundle.settings?.keyLength,
+    authTagPositions: bundle.settings?.authTagPositions,
+    authTagKeyLength: bundle.settings?.authTagKeyLength,
   });
   const settings = getV1SenderSettings(expectedConversationId, bundle.senderId);
   if (!settings) {
@@ -384,8 +468,10 @@ function toOwnedArrayBuffer(bytes: Uint8Array): ArrayBuffer {
 async function encryptV1Layer(
   plaintext: string,
   key: CryptoKey,
-  additionalData: string
-): Promise<{ iv: string; ciphertext: string }> {
+  additionalData: string,
+  authTagPositions: number[],
+  authTagKeyLength: number
+): Promise<{ iv: string; ciphertext: string; authTag: string }> {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const ciphertext = await crypto.subtle.encrypt(
     {
@@ -397,13 +483,28 @@ async function encryptV1Layer(
     key,
     toOwnedArrayBuffer(new TextEncoder().encode(plaintext))
   );
-  return { iv: bytesToBase64(iv), ciphertext: bytesToBase64(new Uint8Array(ciphertext)) };
+  const encryptedBytes = new Uint8Array(ciphertext);
+  const tagStart = encryptedBytes.length - AUTH_TAG_LENGTH;
+  const authTag = bytesToBase64(encryptedBytes.subarray(tagStart));
+  const corruptedAuthTag = addConfiguredCorruption(
+    authTag,
+    authTagPositions,
+    authTagKeyLength,
+    authTagPositions.map(() => generateCorruptionKey(authTagKeyLength))
+  );
+  return {
+    iv: bytesToBase64(iv),
+    ciphertext: bytesToBase64(encryptedBytes.subarray(0, tagStart)),
+    authTag: corruptedAuthTag,
+  };
 }
 
 async function decryptV1Layer(
-  payload: { iv: string; ciphertext: string },
+  payload: { iv: string; ciphertext: string; authTag?: string },
   key: CryptoKey,
-  additionalData: string
+  additionalData: string,
+  authTagPositions?: number[],
+  authTagKeyLength?: number
 ): Promise<string> {
   if (
     !payload ||
@@ -411,6 +512,29 @@ async function decryptV1Layer(
     typeof payload.ciphertext !== "string"
   ) {
     throw new Error("Invalid V1 encrypted payload");
+  }
+  let encryptedBytes = base64ToBytes(payload.ciphertext);
+  if (payload.authTag !== undefined) {
+    if (
+      typeof payload.authTag !== "string" ||
+      !authTagPositions ||
+      !authTagKeyLength
+    ) {
+      throw new Error("V1 authentication tag corruption settings are missing");
+    }
+    const cleanAuthTag = removeConfiguredCorruption(
+      payload.authTag,
+      authTagPositions,
+      authTagKeyLength
+    );
+    const authTagBytes = base64ToBytes(cleanAuthTag);
+    if (authTagBytes.length !== AUTH_TAG_LENGTH) {
+      throw new Error("Invalid V1 authentication tag");
+    }
+    const combined = new Uint8Array(encryptedBytes.length + authTagBytes.length);
+    combined.set(encryptedBytes);
+    combined.set(authTagBytes, encryptedBytes.length);
+    encryptedBytes = combined;
   }
   const plaintext = await crypto.subtle.decrypt(
     {
@@ -420,7 +544,7 @@ async function decryptV1Layer(
       tagLength: 128,
     },
     key,
-    toOwnedArrayBuffer(base64ToBytes(payload.ciphertext))
+    toOwnedArrayBuffer(encryptedBytes)
   );
   return new TextDecoder().decode(plaintext);
 }
@@ -659,10 +783,12 @@ export async function encryptMessage(
   const innerPayload = await encryptV1Layer(
     msg,
     innerKey,
-    `V1E2:inner:${conversationId}:${senderId}:${settings.configId}`
+    `V1E3:inner:${conversationId}:${senderId}:${settings.configId}`,
+    settings.authTagPositions,
+    settings.authTagKeyLength
   );
   const corruptedInnerPayload = addConfiguredCorruption(
-    JSON.stringify({ version: 2, ...innerPayload }),
+    JSON.stringify({ version: 3, ...innerPayload }),
     settings.positions,
     settings.keyLength,
     settings.corruptionKeys
@@ -670,10 +796,13 @@ export async function encryptMessage(
   const outerPayload = await encryptV1Layer(
     corruptedInnerPayload,
     outerKey,
-    `V1E2:outer:${conversationId}:${senderId}:${settings.configId}`
+    `V1E3:outer:${conversationId}:${senderId}:${settings.configId}`,
+    settings.authTagPositions,
+    settings.authTagKeyLength
   );
 
   return `${V1_MESSAGE_PREFIX}${JSON.stringify({
+    version: 3,
     configId: settings.configId,
     ...outerPayload,
   })}`;
@@ -686,13 +815,25 @@ export async function decryptMessage(
 ): Promise<string> {
   assertConversationId(conversationId);
 
-  if (cipher.startsWith(V1_MESSAGE_PREFIX)) {
+  const isCurrentV1Message = cipher.startsWith(V1_MESSAGE_PREFIX);
+  const isLegacyV1Message = cipher.startsWith(LEGACY_V1_MESSAGE_PREFIX);
+  if (isCurrentV1Message || isLegacyV1Message) {
     if (!senderId) {
       throw new Error("A sender ID is required to decrypt this V1 message");
     }
-    const envelope = JSON.parse(cipher.slice(V1_MESSAGE_PREFIX.length));
+    const messagePrefix = isCurrentV1Message
+      ? V1_MESSAGE_PREFIX
+      : LEGACY_V1_MESSAGE_PREFIX;
+    const envelope = JSON.parse(cipher.slice(messagePrefix.length));
     if (typeof envelope.configId !== "string") {
       throw new Error("V1 message is missing its configuration ID");
+    }
+    const messageVersion = isCurrentV1Message ? 3 : 2;
+    if (isCurrentV1Message && envelope.version !== messageVersion) {
+      throw new Error("Unsupported V1 message version");
+    }
+    if (messageVersion === 3 && typeof envelope.authTag !== "string") {
+      throw new Error("V1 message is missing its corrupted authentication tag");
     }
     const settings = getV1SenderSettingsVersions(conversationId, senderId).find(
       (version) => version.configId === envelope.configId
@@ -710,7 +851,9 @@ export async function decryptMessage(
     const corruptedInnerPayload = await decryptV1Layer(
       envelope,
       outerKey,
-      `V1E2:outer:${conversationId}:${senderId}:${settings.configId}`
+      `${messageVersion === 3 ? "V1E3" : "V1E2"}:outer:${conversationId}:${senderId}:${settings.configId}`,
+      messageVersion === 3 ? settings.authTagPositions : undefined,
+      messageVersion === 3 ? settings.authTagKeyLength : undefined
     );
     const cleanInnerPayload = removeConfiguredCorruption(
       corruptedInnerPayload,
@@ -718,8 +861,11 @@ export async function decryptMessage(
       settings.keyLength
     );
     const innerPayload = JSON.parse(cleanInnerPayload);
-    if (innerPayload.version !== 2) {
+    if (innerPayload.version !== messageVersion) {
       throw new Error("Unsupported V1 message version");
+    }
+    if (messageVersion === 3 && typeof innerPayload.authTag !== "string") {
+      throw new Error("V1 inner payload is missing its corrupted authentication tag");
     }
     const innerKey = await getV1AesKey(
       conversationId,
@@ -730,7 +876,9 @@ export async function decryptMessage(
     return decryptV1Layer(
       innerPayload,
       innerKey,
-      `V1E2:inner:${conversationId}:${senderId}:${settings.configId}`
+      `${messageVersion === 3 ? "V1E3" : "V1E2"}:inner:${conversationId}:${senderId}:${settings.configId}`,
+      messageVersion === 3 ? settings.authTagPositions : undefined,
+      messageVersion === 3 ? settings.authTagKeyLength : undefined
     );
   }
 

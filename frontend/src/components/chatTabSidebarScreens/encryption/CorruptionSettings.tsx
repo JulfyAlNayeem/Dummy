@@ -19,6 +19,8 @@ import {
 } from "lucide-react";
 import toast from "react-hot-toast";
 import {
+  DEFAULT_AUTH_TAG_KEY_LENGTH,
+  DEFAULT_AUTH_TAG_POSITIONS,
   generateV1Secret,
   exportV1SettingsBundle,
   getV1SenderSettings,
@@ -36,6 +38,7 @@ type Props = {
 
 const DEFAULT_POSITION_COUNT = 5;
 const DEFAULT_KEY_LENGTH = 4;
+const AUTH_TAG_POSITION_COUNT = 5;
 const outlineButtonClass =
   "border-blue-500/40 bg-blue-950/50 text-blue-100 hover:bg-blue-900/70 hover:text-white";
 
@@ -48,6 +51,18 @@ function randomPositions(count: number): number[] {
   while (selected.size < count) {
     const bytes = crypto.getRandomValues(new Uint32Array(1));
     selected.add((bytes[0] % range) + 1);
+  }
+  return [...selected].sort((a, b) => a - b);
+}
+
+function randomAuthenticationTagPositions(count: number): number[] {
+  if (!Number.isInteger(count) || count < 1 || count > 23) {
+    throw new Error("Choose between 1 and 23 authentication tag positions");
+  }
+  const selected = new Set<number>();
+  while (selected.size < count) {
+    const bytes = crypto.getRandomValues(new Uint32Array(1));
+    selected.add((bytes[0] % 23) + 1);
   }
   return [...selected].sort((a, b) => a - b);
 }
@@ -101,6 +116,12 @@ const CorruptionSettings = ({
   const [positionsText, setPositionsText] = useState("");
   const [positionCount, setPositionCount] = useState(DEFAULT_POSITION_COUNT);
   const [keyLength, setKeyLength] = useState(DEFAULT_KEY_LENGTH);
+  const [authTagPositionsText, setAuthTagPositionsText] = useState(
+    DEFAULT_AUTH_TAG_POSITIONS.join(", ")
+  );
+  const [authTagKeyLength, setAuthTagKeyLength] = useState(
+    DEFAULT_AUTH_TAG_KEY_LENGTH
+  );
   const [showSecrets, setShowSecrets] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
@@ -137,6 +158,12 @@ const CorruptionSettings = ({
       );
       setPositionCount(positions.length || DEFAULT_POSITION_COUNT);
       setKeyLength(settings?.keyLength ?? DEFAULT_KEY_LENGTH);
+      setAuthTagPositionsText(
+        (settings?.authTagPositions || DEFAULT_AUTH_TAG_POSITIONS).join(", ")
+      );
+      setAuthTagKeyLength(
+        settings?.authTagKeyLength ?? DEFAULT_AUTH_TAG_KEY_LENGTH
+      );
     } catch (error: any) {
       toast.error(error.message || "Failed to load V1 corruption settings");
     }
@@ -146,6 +173,17 @@ const CorruptionSettings = ({
     try {
       const positions = randomPositions(Number(positionCount));
       setPositionsText(positions.join(", "));
+      if (isOwnSettings) setConfigId("");
+    } catch (error: any) {
+      toast.error(error.message);
+    }
+  };
+
+  const handleGenerateAuthTagPositions = (): void => {
+    try {
+      setAuthTagPositionsText(
+        randomAuthenticationTagPositions(AUTH_TAG_POSITION_COUNT).join(", ")
+      );
       if (isOwnSettings) setConfigId("");
     } catch (error: any) {
       toast.error(error.message);
@@ -172,8 +210,20 @@ const CorruptionSettings = ({
       .split(",")
       .map((value) => Number(value.trim()))
       .filter((value) => Number.isInteger(value) && value > 0);
+    const authTagPositions = authTagPositionsText
+      .split(",")
+      .map((value) => Number(value.trim()))
+      .filter((value) => Number.isInteger(value) && value > 0);
     if (positions.length !== Number(positionCount)) {
       toast.error("Position count must match the number of valid positions");
+      return;
+    }
+    if (
+      authTagPositions.length < 1 ||
+      authTagPositions.length > 23 ||
+      authTagPositions.some((position) => position > 23)
+    ) {
+      toast.error("Enter between 1 and 23 valid authentication tag positions");
       return;
     }
 
@@ -185,6 +235,8 @@ const CorruptionSettings = ({
         key2,
         positions,
         keyLength: Number(keyLength),
+        authTagPositions,
+        authTagKeyLength: Number(authTagKeyLength),
       });
       setConfigId(savedConfigId);
       toast.success(
@@ -242,6 +294,8 @@ const CorruptionSettings = ({
       setPositionsText(imported.settings.positions.join(", "));
       setPositionCount(imported.settings.positions.length);
       setKeyLength(imported.settings.keyLength);
+      setAuthTagPositionsText(imported.settings.authTagPositions.join(", "));
+      setAuthTagKeyLength(imported.settings.authTagKeyLength);
       toast.success(`Imported settings for sender ${imported.senderId}`);
     } catch (error: any) {
       toast.error(error.message || "Failed to import V1 settings");
@@ -265,9 +319,10 @@ const CorruptionSettings = ({
           <AlertTitle className="text-white">How this setting is used</AlertTitle>
           <AlertDescription className="text-sm text-gray-300">
             V1 encrypts with secret 1, inserts the configured random strings,
-            then encrypts again with secret 2. Secrets and positions are stored
-            only in this browser; exchange the sender's secrets, configuration
-            ID, positions, and string length out of band.
+            then encrypts again with secret 2. Authentication-tag corruption
+            has its own positions and string length. Secrets and settings are
+            stored only in this browser; share the sender's exported settings
+            out of band.
           </AlertDescription>
         </Alert>
 
@@ -283,6 +338,58 @@ const CorruptionSettings = ({
             autoComplete="new-password"
             className="w-full p-2 bg-gray-900 text-gray-100 rounded-md border border-gray-700"
           />
+        </div>
+
+        <div className="space-y-3 rounded-md border border-gray-700 p-3">
+          <div className="space-y-1">
+            <Label className="text-white">Authentication tag corruption</Label>
+            <p className="text-xs text-gray-400">
+              These settings are independent of the encrypted-text corruption
+              settings and apply to both V1 text encryption layers.
+            </p>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-2">
+              <Label className="text-white">Tag string length (1-64)</Label>
+              <input
+                type="number"
+                min="1"
+                max="64"
+                value={authTagKeyLength}
+                onChange={(event) => {
+                  setAuthTagKeyLength(Number(event.target.value));
+                  if (isOwnSettings) setConfigId("");
+                }}
+                className="w-full p-2 bg-gray-900 text-gray-100 rounded-md border border-gray-700"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label className="text-white">Tag positions (1-23)</Label>
+              <input
+                type="text"
+                value={authTagPositionsText}
+                onChange={(event) => {
+                  setAuthTagPositionsText(event.target.value);
+                  if (isOwnSettings) setConfigId("");
+                }}
+                placeholder="2, 6, 10, 14, 18"
+                className="w-full p-2 bg-gray-900 text-gray-100 rounded-md border border-gray-700"
+              />
+            </div>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleGenerateAuthTagPositions}
+            className={outlineButtonClass}
+          >
+            <Shuffle className="h-4 w-4 mr-2" />
+            Generate tag positions
+          </Button>
+          <p className="text-xs text-gray-400">
+            Inserted strings are removed before AES-GCM verifies the original
+            16-byte authentication tag.
+          </p>
         </div>
 
         <div className="space-y-2">
