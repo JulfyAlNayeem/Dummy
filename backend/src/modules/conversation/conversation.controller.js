@@ -291,7 +291,7 @@ export const getUnreadRequestCounts = async (req, res) => {
       .select('unreadFriendRequestCount unreadGroupRequestCount unreadClassRequestCount')
       .lean();
 
-    // If no document exists, create one with default values
+    // If no document exists, create one with default value
     if (!unreadCount) {
       unreadCount = await UnreadCount.create({
         user: userId,
