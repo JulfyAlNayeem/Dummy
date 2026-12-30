@@ -23,7 +23,7 @@ import toast from "react-hot-toast";
  * Submission Reviewer — for the assigner (reviewer) to review submissions.
  * Lists submissions, allows per-question accept/reject.
  */
-const SubmissionReviewer = ({ assignment, onClose }: any): JSX.Element => {
+const SubmissionReviewer = ({ assignment, onClose, readOnly = false }: any): JSX.Element => {
   const [selectedSubmissionId, setSelectedSubmissionId] = useState<string | null>(null);
 
   // Fetch submissions for this assignment
@@ -38,6 +38,7 @@ const SubmissionReviewer = ({ assignment, onClose }: any): JSX.Element => {
       <SubmissionDetail
         submissionId={selectedSubmissionId}
         assignment={assignment}
+        readOnly={readOnly}
         onBack={() => setSelectedSubmissionId(null)}
         onClose={onClose}
       />
@@ -57,7 +58,7 @@ const SubmissionReviewer = ({ assignment, onClose }: any): JSX.Element => {
           <ArrowLeft className="h-5 w-5 text-gray-100" />
         </Button>
         <h2 className="text-lg font-semibold text-gray-100 flex-1">
-          Review Submissions
+          {readOnly ? "My Submissions" : "Review Submissions"}
         </h2>
       </div>
 
@@ -80,7 +81,7 @@ const SubmissionReviewer = ({ assignment, onClose }: any): JSX.Element => {
                 <User className="h-4 w-4 text-gray-400 flex-shrink-0" />
                 <div className="min-w-0">
                   <span className="text-gray-100 text-sm block truncate capitalize">
-                    {sub.submittedBy?.name || "User"}
+                    {sub.submitter?.name || sub.submittedBy?.name || "User"}
                   </span>
                   <span className="text-gray-400 text-xs">
                     {sub.dueDate ? new Date(sub.dueDate).toLocaleDateString() : "No date"}
@@ -99,12 +100,14 @@ const SubmissionReviewer = ({ assignment, onClose }: any): JSX.Element => {
 /**
  * Detail view for a single submission with per-question review.
  */
-const SubmissionDetail = ({ submissionId, assignment, onBack, onClose }: any): JSX.Element => {
+const SubmissionDetail = ({ submissionId, assignment, readOnly, onBack, onClose }: any): JSX.Element => {
     const { data: subData, isLoading }: any = useGetSubmissionByIdQuery(submissionId);
     const [reviewSubmission, { isLoading: isReviewing }]: any =
     useReviewSubmissionMutation();
 
   const submission = subData?.submission;
+  const isReviewed = submission?.status !== "submitted";
+  const isReadOnly = readOnly || isReviewed;
   const form = assignment.form;
   const fields = submission?.fieldsSnapshot?.length
     ? submission.fieldsSnapshot.map((field) => ({
@@ -152,14 +155,20 @@ const SubmissionDetail = ({ submissionId, assignment, onBack, onClose }: any): J
   };
 
   const handleSubmitReview = async () => {
-    const reviewArray = Object.entries(reviews).map(([fieldId, r]) => ({
-      fieldId,
-      status: r.status,
-      note: r.note || "",
-    }));
+    const pendingAnswers = (submission?.answers || []).filter(
+      (answer) => answer.value?.trim().toLowerCase() !== "yes"
+    );
+    const reviewArray = pendingAnswers.map((answer) => {
+      const fieldId = answer.fieldId.toString();
+      return {
+        fieldId,
+        status: reviews[fieldId]?.status,
+        note: reviews[fieldId]?.note || "",
+      };
+    });
 
-    if (reviewArray.length === 0) {
-      return toast.error("Review at least one answer.");
+    if (reviewArray.some((review) => !["accepted", "rejected"].includes(review.status))) {
+      return toast.error("Accept or reject every answer before submitting.");
     }
 
     try {
@@ -196,7 +205,8 @@ const SubmissionDetail = ({ submissionId, assignment, onBack, onClose }: any): J
         </Button>
         <div className="flex-1">
           <h2 className="text-lg font-semibold text-gray-100">
-            Review: {submission.submittedBy?.name || "User"}
+            {isReadOnly ? "Submission" : "Review"}:{" "}
+            {submission.submitter?.name || submission.submittedBy?.name || "User"}
           </h2>
           <p className="text-xs text-gray-400">
             {submission.dueDate ? new Date(submission.dueDate).toLocaleDateString() : "No date"}
@@ -255,14 +265,14 @@ const SubmissionDetail = ({ submissionId, assignment, onBack, onClose }: any): J
               </div>
 
               {/* Existing review status */}
-              {existingStatus !== "pending" && !currentReview && (
+              {(existingStatus !== "pending" || isReadOnly) && (
                 <div className="pl-8">
                   <StatusBadge status={existingStatus} />
                 </div>
               )}
 
               {/* Review actions */}
-              <div className="pl-8 flex items-center gap-2">
+              {!isReadOnly && answer.value?.trim().toLowerCase() !== "yes" && <div className="pl-8 flex items-center gap-2">
                 <Button
                   size="sm"
                   variant={selectedReviewStatus === "accepted" ? "default" : "outline"}
@@ -287,14 +297,16 @@ const SubmissionDetail = ({ submissionId, assignment, onBack, onClose }: any): J
                 >
                   <X className="h-3 w-3" /> Reject
                 </Button>
-              </div>
+              </div>}
 
               {/* Review note (on reject) */}
-              {currentReview?.status === "rejected" && (
+              {(currentReview?.status === "rejected" ||
+                (isReadOnly && existingStatus === "rejected")) && (
                 <div className="pl-8">
                   <Textarea
                     placeholder="Reason for rejection (optional)"
-                    value={currentReview.note || ""}
+                    value={currentReview?.note || answer.reviewNote || ""}
+                    disabled={isReadOnly}
                     onChange={(e) =>
                       setFieldNote(answer.fieldId, e.target.value)
                     }
@@ -309,6 +321,7 @@ const SubmissionDetail = ({ submissionId, assignment, onBack, onClose }: any): J
       </div>
 
       {/* Footer */}
+      {!isReadOnly && (
       <div className="border-t border-gray-700 p-4 flex gap-3 justify-end">
         <Button
           variant="ghost"
@@ -320,11 +333,21 @@ const SubmissionDetail = ({ submissionId, assignment, onBack, onClose }: any): J
         <Button
           className="bg-blue-600 hover:bg-blue-700 text-white"
           onClick={handleSubmitReview}
-          disabled={isReviewing || Object.keys(reviews).length === 0}
+          disabled={
+            isReviewing ||
+            (submission.answers || []).some((answer) => {
+              const fieldId = answer.fieldId.toString();
+              return (
+                answer.value?.trim().toLowerCase() !== "yes" &&
+                !["accepted", "rejected"].includes(reviews[fieldId]?.status)
+              );
+            })
+          }
         >
           {isReviewing ? "Submitting..." : "Submit Review"}
         </Button>
       </div>
+      )}
     </div>
   );
 };

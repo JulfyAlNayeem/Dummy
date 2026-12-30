@@ -64,6 +64,8 @@ const AssignmentCard = ({ assignment, conversationId }: any): JSX.Element => {
     modalAssignmentId === assignment._id && modalView === "review";
   const isFillerOpen =
     modalAssignmentId === assignment._id && modalView === "fill";
+  const isHistoryOpen =
+    modalAssignmentId === assignment._id && modalView === "history";
 
   const isAssigner =
     (assignment.assigner?._id || assignment.assigner || assignment.assignedBy?._id)
@@ -121,7 +123,9 @@ const AssignmentCard = ({ assignment, conversationId }: any): JSX.Element => {
     }
   };
 
-  const openAssignmentView = (view: "calendar" | "review" | "fill"): void => {
+  const openAssignmentView = (
+    view: "calendar" | "review" | "fill" | "history"
+  ): void => {
     const nextParams = new URLSearchParams(searchParams);
     nextParams.set("formAssignment", assignment._id);
     nextParams.set("formView", view);
@@ -371,6 +375,17 @@ const AssignmentCard = ({ assignment, conversationId }: any): JSX.Element => {
               </Button>
             )}
 
+            {isAssignee && (
+              <Button
+                size="sm"
+                variant="outline"
+                className="border-gray-600 text-gray-700 hover:bg-gray-700 text-xs gap-1"
+                onClick={() => openAssignmentView("history")}
+              >
+                <FileText className="h-3.5 w-3.5" /> My Submissions
+              </Button>
+            )}
+
             {/* Review submissions (assigner only) */}
             {isReviewer && (
               <Button
@@ -412,7 +427,7 @@ const AssignmentCard = ({ assignment, conversationId }: any): JSX.Element => {
       )}
     </div>
     <Dialog
-      open={isCalendarOpen || isReviewOpen || isFillerOpen}
+      open={isCalendarOpen || isReviewOpen || isFillerOpen || isHistoryOpen}
       onOpenChange={(open) => {
         if (!open) closeAssignmentView();
       }}
@@ -423,6 +438,8 @@ const AssignmentCard = ({ assignment, conversationId }: any): JSX.Element => {
             ? "Assignment calendar"
             : isReviewOpen
               ? "Review submissions"
+              : isHistoryOpen
+                ? "My submissions"
               : "Fill form"}
         </DialogTitle>
         {modalView === "calendar" && isCalendarOpen && (
@@ -433,6 +450,13 @@ const AssignmentCard = ({ assignment, conversationId }: any): JSX.Element => {
         )}
         {isFillerOpen && isAssignee && assignment.isActive !== false && (
           <FormFiller assignment={assignment} onClose={closeAssignmentView} />
+        )}
+        {isHistoryOpen && isAssignee && (
+          <SubmissionReviewer
+            assignment={assignment}
+            onClose={closeAssignmentView}
+            readOnly
+          />
         )}
       </DialogContent>
     </Dialog>

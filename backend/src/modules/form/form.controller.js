@@ -729,7 +729,6 @@ export const submitForm = async (req, res) => {
     }
 
     const autoApproved =
-      !assignment.isSelfAssigned &&
       formFields.length > 0 &&
       formFields.every((field) => {
         const answer = answers.find(
@@ -748,7 +747,8 @@ export const submitForm = async (req, res) => {
       dueDate: submissionDueDate,
       answers: answers.map((answer) => ({
         ...answer,
-        reviewStatus: autoApproved ? "accepted" : "pending",
+        reviewStatus:
+          answer.value?.trim().toLowerCase() === "yes" ? "accepted" : "pending",
         reviewNote: "",
       })),
       fieldsSnapshot: snapshotFields(formFields),
@@ -891,28 +891,56 @@ export const reviewSubmission = async (req, res) => {
       return res.status(403).json({ message: "Only the reviewer can review." });
     }
 
-    // Apply reviews to answers
-    for (const review of reviews) {
-      const answer = submission.answers.find(
-        (a) => a.fieldId.toString() === review.fieldId
-      );
-      if (answer) {
-        answer.reviewStatus = review.status; // "accepted" or "rejected"
-        if (review.note) answer.reviewNote = review.note;
-      }
+    if (submission.reviewedAt || submission.status !== "submitted") {
+      return res.status(409).json({
+        message: "This submission has already been reviewed and cannot be reviewed again.",
+      });
     }
 
-    // Derive overall status
-    const allReviewed = submission.answers.every(
-      (a) => a.reviewStatus !== "pending"
+    const answerIds = new Set(
+      submission.answers.map((answer) => answer.fieldId.toString())
     );
-    if (allReviewed) {
-      const allAccepted = submission.answers.every(
-        (a) => a.reviewStatus === "accepted"
-      );
-      submission.status = allAccepted ? "accepted" : "partially_accepted";
-      submission.reviewedAt = new Date();
+    const reviewedIds = new Set();
+
+    for (const review of reviews) {
+      if (!answerIds.has(review.fieldId?.toString())) {
+        return res.status(400).json({ message: "A review contains an unknown question." });
+      }
+      if (!["accepted", "rejected"].includes(review.status)) {
+        return res.status(400).json({
+          message: "Review status must be accepted or rejected.",
+        });
+      }
+      if (reviewedIds.has(review.fieldId.toString())) {
+        return res.status(400).json({ message: "A question can only be reviewed once." });
+      }
+      reviewedIds.add(review.fieldId.toString());
     }
+
+    for (const answer of submission.answers) {
+      const isAutomaticYes = answer.value?.trim().toLowerCase() === "yes";
+      const fieldId = answer.fieldId.toString();
+
+      if (isAutomaticYes) {
+        answer.reviewStatus = "accepted";
+        continue;
+      }
+      if (!reviewedIds.has(fieldId)) {
+        return res.status(400).json({
+          message: "Every answer must be accepted or rejected before submitting the review.",
+        });
+      }
+
+      const review = reviews.find((item) => item.fieldId.toString() === fieldId);
+      answer.reviewStatus = review.status;
+      answer.reviewNote = review.note || "";
+    }
+
+    const allAccepted = submission.answers.every(
+      (answer) => answer.reviewStatus === "accepted"
+    );
+    submission.status = allAccepted ? "accepted" : "partially_accepted";
+    submission.reviewedAt = new Date();
 
     await submission.save();
     res.status(200).json({ submission });
