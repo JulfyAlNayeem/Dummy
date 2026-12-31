@@ -23,8 +23,30 @@ import toast from "react-hot-toast";
  * Submission Reviewer — for the assigner (reviewer) to review submissions.
  * Lists submissions, allows per-question accept/reject.
  */
-const SubmissionReviewer = ({ assignment, onClose, readOnly = false }: any): JSX.Element => {
-  const [selectedSubmissionId, setSelectedSubmissionId] = useState<string | null>(null);
+const SubmissionReviewer = ({
+  assignment,
+  onClose,
+  readOnly = false,
+  initialSubmissionId = null,
+  onBackToCalendar = null,
+}: any): JSX.Element => {
+  const [selectedSubmissionId, setSelectedSubmissionId] = useState<string | null>(
+    initialSubmissionId
+  );
+
+  const handleDetailBack = () => {
+    if (selectedSubmissionId === initialSubmissionId && onBackToCalendar) {
+      onBackToCalendar();
+      return;
+    }
+    setSelectedSubmissionId(null);
+  };
+
+  useEffect(() => {
+    if (initialSubmissionId) {
+      setSelectedSubmissionId(initialSubmissionId);
+    }
+  }, [initialSubmissionId]);
 
   // Fetch submissions for this assignment
   const { data: submissionsData, isLoading }: any = useGetSubmissionsQuery({
@@ -39,7 +61,7 @@ const SubmissionReviewer = ({ assignment, onClose, readOnly = false }: any): JSX
         submissionId={selectedSubmissionId}
         assignment={assignment}
         readOnly={readOnly}
-        onBack={() => setSelectedSubmissionId(null)}
+        onBack={handleDetailBack}
         onClose={onClose}
       />
     );

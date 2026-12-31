@@ -6,6 +6,7 @@ import {
   useGetSubmissionsQuery,
 } from "@/redux/api/formApi";
 import { useUserAuth } from "@/context-reducer/UserAuthContext";
+import SubmissionReviewer from "./SubmissionReviewer";
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTHS = [
@@ -50,6 +51,9 @@ const CalendarStatus = ({ assignment, onClose }: any): JSX.Element => {
   const [selectedSubmitterId, setSelectedSubmitterId] = useState<string>(
     assignees[0]?.id || ""
   );
+  const [selectedSubmissionId, setSelectedSubmissionId] = useState<string | null>(
+    null
+  );
 
   // Date range for the displayed month
   const startDate = `${year}-${String(month + 1).padStart(2, "0")}-01`;
@@ -76,6 +80,14 @@ const CalendarStatus = ({ assignment, onClose }: any): JSX.Element => {
 
   const calendarEntries = data?.calendar || [];
   const submissions = submissionsData?.submissions || [];
+  const submissionByDate = useMemo(() => {
+    const map = new Map();
+    submissions.forEach((submission: any) => {
+      const date = new Date(submission.dueDate).toISOString().slice(0, 10);
+      map.set(date, submission._id);
+    });
+    return map;
+  }, [submissions]);
   const pastDueEntries = calendarEntries.filter(
     (entry) => entry.date < todayDate
   );
@@ -140,6 +152,18 @@ const CalendarStatus = ({ assignment, onClose }: any): JSX.Element => {
     if (month === 11) { setMonth(0); setYear(year + 1); }
     else setMonth(month + 1);
   };
+
+  if (selectedSubmissionId) {
+    return (
+      <SubmissionReviewer
+        assignment={assignment}
+        onClose={onClose}
+        readOnly={!isAssigner}
+        initialSubmissionId={selectedSubmissionId}
+        onBackToCalendar={() => setSelectedSubmissionId(null)}
+      />
+    );
+  }
 
   return (
     <div className="flex h-full min-h-0 max-w-full flex-col bg-gray-900 text-gray-100">
@@ -230,9 +254,12 @@ const CalendarStatus = ({ assignment, onClose }: any): JSX.Element => {
                       month === now.getMonth() &&
                       year === now.getFullYear();
 
+                    const submissionId = submissionByDate.get(dateStr);
+
                     return (
-                      <div
+                      <button
                         key={di}
+                        type="button"
                         className={`aspect-square flex items-center justify-center rounded-lg text-sm relative transition-colors ${
                           isToday ? "ring-2 ring-blue-400" : ""
                         } ${
@@ -243,6 +270,10 @@ const CalendarStatus = ({ assignment, onClose }: any): JSX.Element => {
                               : "text-gray-400 hover:bg-gray-800"
                         }`}
                         title={colorConfig ? `${dateStr}: ${colorConfig.label}` : dateStr}
+                        aria-label={`${dateStr}${submissionId ? ": View submission" : ": No submission"}`}
+                        onClick={() => {
+                          if (submissionId) setSelectedSubmissionId(submissionId);
+                        }}
                       >
                         {day}
                         {colorConfig && (
@@ -250,7 +281,7 @@ const CalendarStatus = ({ assignment, onClose }: any): JSX.Element => {
                             className={`absolute bottom-0.5 left-1/2 -translate-x-1/2 w-1.5 h-1.5 rounded-full ${colorConfig.bg}`}
                           />
                         )}
-                      </div>
+                      </button>
                     );
                   })}
                 </div>
