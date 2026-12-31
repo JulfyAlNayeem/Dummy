@@ -35,7 +35,7 @@ const SubmissionReviewer = ({
   );
 
   const handleDetailBack = () => {
-    if (selectedSubmissionId === initialSubmissionId && onBackToCalendar) {
+    if (onBackToCalendar) {
       onBackToCalendar();
       return;
     }
@@ -62,7 +62,6 @@ const SubmissionReviewer = ({
         assignment={assignment}
         readOnly={readOnly}
         onBack={handleDetailBack}
-        onClose={onClose}
       />
     );
   }
@@ -122,7 +121,7 @@ const SubmissionReviewer = ({
 /**
  * Detail view for a single submission with per-question review.
  */
-const SubmissionDetail = ({ submissionId, assignment, readOnly, onBack, onClose }: any): JSX.Element => {
+const SubmissionDetail = ({ submissionId, assignment, readOnly, onBack }: any): JSX.Element => {
     const { data: subData, isLoading }: any = useGetSubmissionByIdQuery(submissionId);
     const [reviewSubmission, { isLoading: isReviewing }]: any =
     useReviewSubmissionMutation();
